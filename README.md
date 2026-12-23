@@ -4,6 +4,8 @@ OpZone is a client-side VALORANT Operator sightline and counter-smoke tool for c
 
 A coach checking a smoke angle usually has to eyeball it in a custom game. OpZone starts from pro match telemetry instead: pick a slice, drop utilities, read the coverage.
 
+Live demo: https://alvinagustus.github.io/opzone/ (GitHub Pages, served from the `gh-pages` branch).
+
 ## What it does
 
 - Calibrated minimap with Team, Map, Side, Player and round-clock filters (All, 0 to 20 s, 20 to 45 s, 45 s+), Operator sightlines, Op Death markers and kill-cluster badges.
@@ -28,9 +30,9 @@ npm run build
 npm run preview
 ```
 
-`npm run dev` serves the app with hot reload. `npm test` runs the Vitest suite once. `npm run build` type-checks and writes `app/dist/`. `npm run preview` serves that build at http://localhost:4173. There is no hosted deployment; use local preview.
+`npm run dev` serves the app with hot reload. `npm test` runs the Vitest suite once. `npm run build` type-checks and writes `app/dist/`. `npm run preview` serves that build at http://localhost:4173. The hosted demo is at https://alvinagustus.github.io/opzone/ and is published from the `gh-pages` branch.
 
-The app is 100% client-side: it fetches `maps.json` and `opzone_bundle.json` from `app/public/data/` and minimap images from valorant-api.com at runtime. No backend or API key.
+The app is 100% client-side: it fetches `maps.json` and `opzone_bundle.json` from `data/` (built from `app/public/data/`) and minimap images from valorant-api.com at runtime. No backend or API key.
 
 Back at the repository root, the data pipeline is:
 
