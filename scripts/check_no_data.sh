@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fail if any tracked or staged path looks like licensed GRID data.
 # The only permitted files under a data/ directory are the committed web
-# artifacts app/public/data/maps.json and app/public/data/opzone_bundle.json.
+# artifacts app/public/data/maps.json and app/public/data/opzone_bundle.json,
+# plus the TypeScript source modules in app/src/data/.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,6 +32,9 @@ data_dir_pattern='(^|/)data/'
 offenders=()
 for path in "${files[@]}"; do
   if [[ "$path" == "app/public/data/maps.json" || "$path" == "app/public/data/opzone_bundle.json" ]]; then
+    continue
+  fi
+  if [[ "$path" == app/src/data/*.ts && "$path" != app/src/data/*/*.ts ]]; then
     continue
   fi
   if [[ "$path" =~ $forbidden_dir_pattern ]] || [[ "$path" =~ $data_dir_pattern ]] || [[ "${path,,}" =~ $extension_pattern ]]; then

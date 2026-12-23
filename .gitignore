@@ -13,6 +13,11 @@ app/public/data/*
 !app/public/data/maps.json
 !app/public/data/opzone_bundle.json
 
+# TypeScript source modules that happen to live in a data/ directory are code, not data.
+!app/src/data/
+app/src/data/*
+!app/src/data/*.ts
+
 # Python
 __pycache__/
 *.py[cod]

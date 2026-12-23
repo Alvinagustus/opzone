@@ -1,19 +1,38 @@
 # OpZone
 
-OpZone is a VALORANT Operator sightline and counter-smoke tool for coaches and players. It places real pro Operator kills and deaths on calibrated minimaps so you can test smoke and wall placements against sightlines that actually occurred.
+OpZone is a client-side VALORANT Operator sightline and counter-smoke tool for coaches and players. It places real pro Operator kills and deaths on calibrated minimaps and shows, live, how much of that sightline traffic a smoke or a Viper wall would block.
 
-A coach checking a smoke angle usually has to eyeball it in a custom game. OpZone starts from the other end: pro match telemetry on calibrated minimaps, so placement questions become geometry questions.
+A coach checking a smoke angle usually has to eyeball it in a custom game. OpZone starts from pro match telemetry instead: pick a slice, drop utilities, read the coverage.
 
 ## What it does
 
-- Calibrated map metadata for 13 maps: minimap scalars, 300 callouts and the valorant-api.com coordinate transform, applied and range checked.
-- A compact bundle of 8,187 Operator kills and 7,026 Operator deaths from 817 series and 1,983 games, with positions, teams, players and round clocks.
-- A streaming extraction pipeline that reads GRID event feeds directly and writes one validated bundle. No raw match data is copied into the repository.
-- A geometry module with minimap conversion, point-to-segment and segment-to-segment tests, and a greedy solver that places up to k smokes to cover the most sightlines.
+- Calibrated minimap with Team, Map, Side, Player and round-clock filters (All, 0 to 20 s, 20 to 45 s, 45 s+), Operator sightlines, Op Death markers and kill-cluster badges.
+- Up to 3 blocking utilities: Omen Dark Cover or Brimstone Sky Smoke (410 units), Viper Poison Cloud or Harbor Cove (450), Astra Nebula (475), or a two-ended Viper Toxic Screen wall.
+- Live % Sightlines Denied and Pro Kills Prevented while you place or drag a utility. The canvas redraws on the next animation frame.
+- Auto-Optimize Smoke for k = 1 or k = 2, using the selected smoke radius and the same greedy solver as the Python pipeline.
+- Counter Drawer: click a kill cluster or an Op Death cross, or open the current slice, to list its Operator death rounds by series id, round id and round clock for VOD review, with pre-death utility labeled as temporal proximity.
+- Copy or download the Anti-Op Brief as Markdown: filters, coverage numbers, placed utilities with nearest callouts, and the counter rounds.
 
 ## Getting started
 
-Requirements: Python 3.14 or newer (the extractor uses `compression.zstd` from the standard library), pytest, and a GRID VALORANT data directory. Run everything from the repository root.
+Requirements: Node.js 22 (tested on 22.22.1) and npm 9 (tested on 9.2.0). Python 3.14 or newer is only needed for the data pipeline.
+
+From the repository root, run the frontend:
+
+```bash
+cd app
+npm install
+npm run dev
+npm test
+npm run build
+npm run preview
+```
+
+`npm run dev` serves the app with hot reload. `npm test` runs the Vitest suite once. `npm run build` type-checks and writes `app/dist/`. `npm run preview` serves that build at http://localhost:4173. There is no hosted deployment; use local preview.
+
+The app is 100% client-side: it fetches `maps.json` and `opzone_bundle.json` from `app/public/data/` and minimap images from valorant-api.com at runtime. No backend or API key.
+
+Back at the repository root, the data pipeline is:
 
 ```bash
 python3.14 -m venv .venv
@@ -34,15 +53,24 @@ bash scripts/check_repo_scope.sh
 
 `STL_DATA_DIR` is the GRID data directory with `meta/`, `val/` and `val-ability-supplements/`. `extract_opzone.py` accepts `--data` and falls back to `STL_DATA_DIR`. It streams `.jsonl.zst` feeds and writes only the bundle.
 
+## Using it
+
+1. Pick Team, Map, Side, Player and round clock. The view opens on Haven defense, the densest slice, with 1,342 sightlines. Player options come from the current Team/Map/Side kill slice.
+2. Pick a counter utility and click the map to place it. Drag a smoke center or a wall endpoint to move it. Arrow keys nudge the selected utility by 100 units (500 with Shift). Delete or Backspace removes it, and Delete selected and Clear all are in the placed utilities panel. Placement stops at 3 utilities.
+3. Read % Sightlines Denied and Pro Kills Prevented in Live coverage. Blocked sightlines turn slate on the map.
+4. Pick k = 1 or k = 2 and press Auto-Optimize Smoke to replace the placed utilities with suggested centers for the selected circular smoke. Suggestions stay draggable. The button is disabled while Viper Toxic Screen is selected.
+5. Click a kill cluster badge or an Op Death cross to open the Counter Drawer for that player's Operator deaths in the current map, side and round clock. Open counter drawer uses the current filter slice instead. Hold Shift while clicking a marker to place a utility on top of it.
+6. Press Copy Anti-Op Brief or Download .md (`opzone-anti-op-brief.md`). If the clipboard API is unavailable, the drawer shows the Markdown in a text box to copy manually.
+
 ## How it works
 
 ```text
-valorant-api.com -> fetch_maps.py -> maps.json
-GRID feeds ($STL_DATA_DIR) -> extract_opzone.py -> opzone_bundle.json
-maps.json + opzone_bundle.json -> geometry.py -> smoke placement
+valorant-api.com -> fetch_maps.py -> app/public/data/maps.json
+GRID feeds ($STL_DATA_DIR) -> extract_opzone.py -> app/public/data/opzone_bundle.json
+maps.json + opzone_bundle.json -> TypeScript geometry -> live minimap, solver, brief
 ```
 
-`fetch_maps.py` pulls map metadata from valorant-api.com and writes calibration scalars and callouts to `maps.json`. `extract_opzone.py` streams the GRID event and ability feeds, keeps valid games, drops rolled-back games, and emits each Operator kill and death as one compact row. `geometry.py` converts in-game x and y to minimap (u, v), tests sightlines against smoke circles and wall segments, and runs a greedy solver for one or more smokes. [docs/METHODOLOGY.md](docs/METHODOLOGY.md) covers the transform, extraction rules, field definitions and solver details.
+`fetch_maps.py` pulls map metadata from valorant-api.com and writes calibration scalars and callouts to `maps.json`. `extract_opzone.py` streams the GRID event and ability feeds, keeps valid games, drops rolled-back games, and emits each Operator kill and death as one compact row. The frontend decodes each row through `field_order`, reads map calibration from `maps.json`, and runs the same filters on kills and deaths. `app/src/geometry.ts` mirrors `pipeline/geometry.py` for the minimap transform, blocking tests and greedy solver. Minimap images load from `minimap_url` and fall back to a calibrated grid if an image fails. [docs/METHODOLOGY.md](docs/METHODOLOGY.md) covers formulas, field definitions, extraction rules and frontend details.
 
 ## Data
 
@@ -57,28 +85,42 @@ maps.json + opzone_bundle.json -> geometry.py -> smoke placement
 | Deaths with pre-death utility | 3,771 |
 | Bundle size | 1.74 MB raw, under the 2 MB cap |
 
-Each record is a 12-value row; field names live once in `field_order`. Object rows would take 3,342,524 bytes, over the cap. Rows keep every kill and death at 1,740,455 bytes. See [docs/METHODOLOGY.md](docs/METHODOLOGY.md) for field order and field definitions.
+Each record is a 12-value row; field names live once in `field_order`, so a reordered field list still decodes. Object rows would take 3,342,524 bytes, over the 2 MB cap; rows keep every record at 1,740,455 bytes. See [docs/METHODOLOGY.md](docs/METHODOLOGY.md) for field order and definitions.
 
 ## Verification
 
+Run from the repository root with the Python venv from Getting started active:
+
 ```bash
+(cd app && npm test && npm run build)
 python3.14 -m pytest pipeline -q
 bash scripts/check_no_data.sh
 bash scripts/check_repo_scope.sh
 ```
 
+The frontend suite runs 62 tests and the pipeline suite 18. A fresh extraction reproduces the committed bundle row for row (8,187 kills, 7,026 deaths; only `generated_at` differs).
+
 ## Limits
 
-- Sightlines are 2D: x and y only, with no elevation, 3D wall geometry or one-way smoke physics. A smoke blocks a sightline when its 2D circle meets the 2D segment.
+- Sightlines are 2D horizontal projections using in-game x and y only. No elevation, no 3D wall geometry and no one-way smoke physics. A smoke blocks when its 2D circle meets the sightline segment; a wall blocks when its 2D segment crosses it.
 - `pre_util` lists opponent utility cast within 5 seconds before a death, up to 3 entries, closest first. It is temporal proximity, not a confirmed blind, hit or effect.
 - Operator deaths use Operator possession at barrier drop, read from the freeze-end inventory. Mid-round drops and pickups are not tracked.
-- Out-of-map records are skipped at extraction and counted in the extractor output. Nothing is sampled or dropped for size.
+- Out-of-map records are skipped at extraction and counted. The latest run skipped 4 Operator kill records and 20 Operator death records whose positions mapped outside [0, 1]; nothing is sampled or dropped for size.
+- The solver is greedy, not an exhaustive optimum, and the UI runs it for k = 1 or 2 circular smokes only.
+- Counter Drawer rounds carry series id, round id and round clock. No VOD URL or VOD timestamp is stored.
 
-Full rules and edge cases are in [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+## Repository layout
+
+```text
+app/       Vite + TypeScript frontend: index.html, package.json, package-lock.json, src/, tests/, public/data/
+pipeline/  map fetch, bundle extraction, calibration check, geometry, Python tests
+docs/      METHODOLOGY.md
+scripts/   data and repository scope guards
+```
 
 ## Data source and license
 
-- Map metadata, calibration scalars, callout names and minimap URLs come from valorant-api.com. Minimap images are not stored in this repository.
+- Map metadata, calibration scalars, callout names and minimap URLs come from valorant-api.com. Minimap images are loaded at runtime and not stored in this repository.
 - Match telemetry comes from GRID event feeds used under the hackathon data license (Sky's The Limit 2026, Cloud9 x JetBrains). Raw GRID files are not redistributed; the bundle is a derived Operator-level extract.
 - VALORANT is a trademark of Riot Games, Inc.
 - Code is MIT licensed. See `LICENSE`.

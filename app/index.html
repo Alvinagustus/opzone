@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070c12" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta
+      name="description"
+      content="OpZone: VALORANT Operator sightline and counter-smoke sandbox using real pro match telemetry."
+    />
+    <title>OpZone | Operator Sightline and Counter-Smoke Sandbox</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to the map sandbox</a>
+    <header class="app-header">
+      <div class="app-header-inner">
+        <div class="brand-block">
+          <h1 class="brand-title">OpZone</h1>
+          <p class="brand-subtitle">VALORANT Operator sightline and counter-smoke sandbox</p>
+        </div>
+        <p id="corpus-summary" class="corpus-summary">Loading corpus summary...</p>
+      </div>
+    </header>
+
+    <div id="app-loading" class="app-loading" role="status" aria-live="polite">
+      Loading OpZone data...
+    </div>
+    <div id="app-error" class="app-error" role="alert" hidden></div>
+
+    <main id="main" class="app-shell" hidden>
+      <aside class="panel controls-panel" aria-labelledby="controls-heading">
+        <h2 id="controls-heading" class="panel-title">Filters</h2>
+        <div class="field-grid">
+          <div class="field">
+            <label for="filter-team">Team</label>
+            <select id="filter-team" name="team"></select>
+          </div>
+          <div class="field">
+            <label for="filter-map">Map</label>
+            <select id="filter-map" name="map"></select>
+          </div>
+          <fieldset class="field field-side">
+            <legend>Side</legend>
+            <div class="radio-row" role="radiogroup" aria-label="Side">
+              <label class="chip">
+                <input type="radio" name="filter-side" value="attack" />
+                <span>Attack</span>
+              </label>
+              <label class="chip">
+                <input type="radio" name="filter-side" value="defense" />
+                <span>Defense</span>
+              </label>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label for="filter-player">Player</label>
+            <select id="filter-player" name="player"></select>
+          </div>
+          <div class="field">
+            <label for="filter-phase">Round phase</label>
+            <select id="filter-phase" name="phase"></select>
+          </div>
+        </div>
+
+        <h2 id="palette-heading" class="panel-title panel-title-spaced">Counter utility</h2>
+        <fieldset class="palette-fieldset" aria-labelledby="palette-heading">
+          <legend class="sr-only">Utility type to place on the map</legend>
+          <div id="utility-palette" class="palette-grid"></div>
+        </fieldset>
+        <p class="hint">
+          Select a utility, then click the map to place it. Drag a smoke center or the wall endpoints to
+          move it. Click a death cross or a kill cluster badge to open the Counter Drawer; hold Shift
+          while clicking to place a utility on top of a marker. Placed utilities are capped at 3.
+        </p>
+
+        <section class="solver" aria-labelledby="solver-heading">
+          <h3 id="solver-heading" class="sub-title">Auto-Optimize Smoke</h3>
+          <div class="solver-row">
+            <fieldset class="k-picker">
+              <legend class="sr-only">Number of suggested smokes</legend>
+              <label class="chip">
+                <input type="radio" name="solver-k" value="1" checked />
+                <span>k = 1</span>
+              </label>
+              <label class="chip">
+                <input type="radio" name="solver-k" value="2" />
+                <span>k = 2</span>
+              </label>
+            </fieldset>
+            <button type="button" id="auto-optimize" class="btn btn-accent">Auto-Optimize Smoke</button>
+          </div>
+          <p id="solver-note" class="hint"></p>
+        </section>
+
+        <section class="placed" aria-labelledby="placed-heading">
+          <h3 id="placed-heading" class="sub-title">
+            Placed utilities <span id="utility-count" class="count-badge">0 / 3</span>
+          </h3>
+          <p id="utility-empty" class="hint">No utilities placed yet.</p>
+          <ol id="utility-list" class="utility-list"></ol>
+          <div class="placed-actions">
+            <button type="button" id="delete-selected" class="btn" disabled>Delete selected</button>
+            <button type="button" id="clear-utilities" class="btn" disabled>Clear all</button>
+          </div>
+        </section>
+      </aside>
+
+      <section class="map-stage" aria-labelledby="map-heading">
+        <div class="map-head">
+          <div class="map-head-text">
+            <h2 id="map-heading" class="map-title">Map</h2>
+            <p id="map-subheading" class="map-subheading"></p>
+          </div>
+          <label class="chip toggle-chip">
+            <input type="checkbox" id="toggle-callouts" />
+            <span>Callout labels</span>
+          </label>
+        </div>
+
+        <div class="canvas-frame">
+          <canvas
+            id="map-canvas"
+            class="tactical-canvas"
+            width="760"
+            height="760"
+            tabindex="0"
+            role="application"
+            aria-roledescription="tactical map"
+            aria-label="Tactical minimap. Click to place the selected utility. Click an Operator death cross or a kill cluster badge to open the counter drawer. With focus and no utility selected, arrow keys move a placement cursor and Enter places the selected utility."
+            aria-describedby="scope-note"
+          ></canvas>
+        </div>
+
+        <p id="map-status" class="hint map-status" role="status" aria-live="polite"></p>
+        <p id="map-notice" class="notice" role="status" aria-live="polite"></p>
+
+        <ul class="legend" aria-label="Map legend">
+          <li><span class="swatch swatch-active" aria-hidden="true"></span>Active sightline #FF4655</li>
+          <li><span class="swatch swatch-blocked" aria-hidden="true"></span>Blocked sightline (muted slate)</li>
+          <li><span class="swatch swatch-anchor" aria-hidden="true"></span>Operator anchor</li>
+          <li><span class="swatch swatch-death" aria-hidden="true"></span>Op Death cross</li>
+          <li><span class="swatch swatch-cluster" aria-hidden="true">2</span>Kill cluster badge</li>
+        </ul>
+
+        <div class="map-foot">
+          <p id="pointer-readout" class="pointer-readout">
+            Move the pointer over the map to read game coordinates.
+          </p>
+          <button type="button" id="retry-image" class="btn btn-small" hidden>Retry minimap image</button>
+        </div>
+
+        <p id="scope-note" class="scope-note">
+          2D horizontal projection. Positions use in-game x and y only, with no elevation and no
+          one-way smoke physics. 1 unit = 1 cm, 100 units = 1 m.
+        </p>
+      </section>
+
+      <div class="sidebar">
+        <section class="panel stats-panel" aria-labelledby="stats-heading">
+          <h2 id="stats-heading" class="panel-title">Live coverage</h2>
+          <div class="stat-hero">
+            <div class="stat-block">
+              <p class="stat-label" id="stat-denied-label">Sightlines Denied</p>
+              <p id="stat-denied" class="stat-value" aria-labelledby="stat-denied-label">0%</p>
+            </div>
+            <div class="stat-block">
+              <p class="stat-label" id="stat-prevented-label">Pro Kills Prevented</p>
+              <p id="stat-prevented" class="stat-value" aria-labelledby="stat-prevented-label">0</p>
+            </div>
+          </div>
+          <dl class="stat-list">
+            <div class="stat-row">
+              <dt>Active sightlines</dt>
+              <dd id="stat-active">0</dd>
+            </div>
+            <div class="stat-row">
+              <dt>Blocked sightlines</dt>
+              <dd id="stat-blocked">0</dd>
+            </div>
+            <div class="stat-row">
+              <dt>Op Deaths</dt>
+              <dd id="stat-deaths">0</dd>
+            </div>
+            <div class="stat-row">
+              <dt>Utilities placed</dt>
+              <dd id="stat-utilities">0 / 3</dd>
+            </div>
+          </dl>
+          <p id="solver-result" class="solver-result" hidden></p>
+          <p id="stats-empty" class="hint" hidden>
+            No Operator kills match the current filters, so coverage stays at 0%.
+          </p>
+          <p id="stats-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+          <button type="button" id="open-drawer" class="btn btn-block">
+            Open counter drawer
+          </button>
+        </section>
+
+        <section
+          id="counter-drawer"
+          class="panel counter-drawer"
+          aria-labelledby="drawer-heading"
+          hidden
+        >
+          <div class="drawer-head">
+            <h2 id="drawer-heading" class="panel-title" tabindex="-1">Counter Drawer</h2>
+            <button type="button" id="close-drawer" class="btn btn-small">Close</button>
+          </div>
+          <p id="drawer-subject" class="drawer-subject"></p>
+          <div class="drawer-actions">
+            <button type="button" id="copy-brief" class="btn btn-accent">Copy Anti-Op Brief</button>
+            <button type="button" id="download-brief" class="btn">Download .md</button>
+          </div>
+          <p id="drawer-feedback" class="notice" role="status" aria-live="polite"></p>
+          <p id="drawer-empty" class="hint" hidden></p>
+          <ol id="drawer-rounds" class="round-list"></ol>
+          <div id="brief-fallback-wrap" class="brief-fallback" hidden>
+            <label for="brief-fallback">Copy the brief Markdown manually</label>
+            <textarea id="brief-fallback" rows="8" readonly></textarea>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p>
+        Map metadata, calibration scalars and callout names come from
+        <a href="https://valorant-api.com" rel="noreferrer">valorant-api.com</a>. Minimap images
+        are loaded from the map metadata URL and are not stored in this repository.
+      </p>
+      <p>
+        Match telemetry is derived from GRID event feeds under the hackathon data license.
+        VALORANT is a trademark of Riot Games, Inc.
+      </p>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
