@@ -56,6 +56,18 @@ export async function loadMinimapImage(url: string): Promise<CanvasImageSource |
   try {
     context.filter = MAP_DARK_FILTER;
     context.drawImage(image, 0, 0, width, height);
+    context.filter = 'none';
+    context.globalCompositeOperation = 'source-atop';
+    context.fillStyle = 'rgba(13, 32, 54, 0.7)';
+    context.fillRect(0, 0, width, height);
+
+    // Trace the floor outline once, behind the calibrated image.
+    context.globalCompositeOperation = 'destination-over';
+    context.globalAlpha = 0.38;
+    context.filter = 'brightness(0) invert(1)';
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      context.drawImage(image, dx, dy, width, height);
+    }
   } catch {
     return image;
   }

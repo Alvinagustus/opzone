@@ -1,16 +1,15 @@
 /**
- * Theme colors shared by the canvas renderer, the legend swatches and the
- * inline SVG favicon. The CSS custom properties are applied at boot so the
- * stylesheet never hard-codes a second copy of these values.
+ * Theme colors shared by the canvas renderer and the legend swatches.
  */
 export const THEME_COLORS = {
-  background: '#070c12',
+  background: '#101820',
   activeSightline: '#FF4655',
-  blockedSightline: '#64748B',
-  opAnchor: '#FF8A94',
-  opDeath: '#FF1744',
-  clusterBadge: '#FFD166',
-  clusterInk: '#111820',
+  blockedSightline: '#9AAFC3',
+  opAnchor: '#F3F7FA',
+  opDeath: '#E2EAF2',
+  clusterBadge: '#E2EAF2',
+  clusterInk: '#101820',
+  selectedUtility: '#00AEEF',
 } as const;
 
 /** Write the canvas palette onto :root as CSS custom properties. */
@@ -21,12 +20,5 @@ export function applyThemeColors(root: HTMLElement): void {
   root.style.setProperty('--color-op-death', THEME_COLORS.opDeath);
   root.style.setProperty('--color-cluster-badge', THEME_COLORS.clusterBadge);
   root.style.setProperty('--color-cluster-ink', THEME_COLORS.clusterInk);
-}
-
-/** Fill the legend's active sightline hex label from the shared palette. */
-export function applyLegendLabels(documentRoot: Document): void {
-  const label = documentRoot.getElementById('legend-active-hex');
-  if (label) {
-    label.textContent = THEME_COLORS.activeSightline;
-  }
+  root.style.setProperty('--color-selected-utility', THEME_COLORS.selectedUtility);
 }

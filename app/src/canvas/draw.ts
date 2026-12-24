@@ -9,16 +9,13 @@ import type {
 import { THEME_COLORS } from '../theme';
 import { gameToMinimap } from '../geometry';
 import { hexToRgba } from '../format';
-import { utilityTypeById } from '../data/utilities';
 import { layoutCallouts } from './callout-layout';
 
 const BADGE_RADIUS_PX = 9.5;
-const HANDLE_RADIUS_PX = 5;
+const HANDLE_RADIUS_PX = 7;
 const PANEL_BACKGROUND = THEME_COLORS.background;
-const FALLBACK_GRID = 'rgba(148, 163, 184, 0.09)';
-const FALLBACK_INK = '#CBD5E1';
-const FALLBACK_MUTED = '#8A9BB0';
-const FONT_SANS = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const FALLBACK_MUTED = '#ACBCCD';
+const FONT_SANS = '"Space Grotesk Variable", system-ui, sans-serif';
 
 export interface MapRenderState {
   mapMeta: MapMeta | null;
@@ -34,65 +31,26 @@ export interface MapRenderState {
   keyboardCursor: UvPoint | null;
 }
 
-function drawFallbackGrid(context: CanvasRenderingContext2D, width: number, height: number): void {
-  context.fillStyle = '#0B121B';
-  context.fillRect(0, 0, width, height);
-  const steps = 10;
-  context.strokeStyle = FALLBACK_GRID;
+function drawGrid(context: CanvasRenderingContext2D, width: number, height: number): void {
+  context.strokeStyle = 'rgba(152, 178, 202, 0.10)';
   context.lineWidth = 1;
-  for (let i = 1; i < steps; i++) {
-    const x = Math.round((width * i) / steps) + 0.5;
-    const y = Math.round((height * i) / steps) + 0.5;
-    context.beginPath();
+  context.beginPath();
+  for (let i = 1; i < 50; i++) {
+    const x = Math.round((width * i) / 50) + 0.5;
+    const y = Math.round((height * i) / 50) + 0.5;
+    const major = i % 5 === 0;
     context.moveTo(x, 0);
-    context.lineTo(x, height);
-    context.stroke();
-    context.beginPath();
+    context.lineTo(x, major ? height : 4);
     context.moveTo(0, y);
-    context.lineTo(width, y);
-    context.stroke();
+    context.lineTo(major ? width : 4, y);
+    if (!major) {
+      context.moveTo(x, height - 4);
+      context.lineTo(x, height);
+      context.moveTo(width - 4, y);
+      context.lineTo(width, y);
+    }
   }
-}
-
-function drawFallbackMessage(
-  context: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  map: MapMeta,
-  status: MapRenderState['imageStatus'],
-): void {
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  const cx = width / 2;
-  const cy = height / 2;
-  const message = status === 'loading' ? 'Loading minimap image...' : 'Minimap image unavailable';
-  const bandWidth = Math.min(width - 24, 340);
-  const bandHeight = 84;
-  context.fillStyle = 'rgba(7, 12, 18, 0.92)';
-  context.fillRect(cx - bandWidth / 2, cy - bandHeight / 2, bandWidth, bandHeight);
-  context.strokeStyle = 'rgba(148, 163, 184, 0.45)';
-  context.lineWidth = 1;
-  context.strokeRect(
-    cx - bandWidth / 2 + 0.5,
-    cy - bandHeight / 2 + 0.5,
-    bandWidth - 1,
-    bandHeight - 1,
-  );
-  context.fillStyle = FALLBACK_INK;
-  context.font = `700 20px ${FONT_SANS}`;
-  context.fillText(map.name, cx, cy - 20);
-  context.fillStyle = status === 'loading' ? FALLBACK_MUTED : '#F5A65B';
-  context.font = `600 13px ${FONT_SANS}`;
-  context.fillText(message, cx, cy + 6);
-  context.fillStyle = FALLBACK_MUTED;
-  context.font = `12px ${FONT_SANS}`;
-  context.fillText('Grid: u and v run 0 to 1 across this square', cx, cy + 26);
-
-  context.textAlign = 'left';
-  context.fillStyle = FALLBACK_MUTED;
-  context.fillText('0', 6, height - 8);
-  context.textAlign = 'right';
-  context.fillText('1', width - 6, height - 8);
+  context.stroke();
 }
 
 function drawCallouts(
@@ -101,7 +59,7 @@ function drawCallouts(
   height: number,
   map: MapMeta,
 ): void {
-  context.font = `500 11px ${FONT_SANS}`;
+  context.font = `600 13px ${FONT_SANS}`;
   context.textAlign = 'left';
   context.textBaseline = 'middle';
   const layout = layoutCallouts({
@@ -147,11 +105,14 @@ function drawSightlines(
     path.lineTo(p2.u * width, p2.v * height);
   }
   context.lineCap = 'round';
-  context.lineWidth = 1.25;
-  context.strokeStyle = hexToRgba(THEME_COLORS.activeSightline, 0.82);
-  context.stroke(activePath);
-  context.strokeStyle = hexToRgba(THEME_COLORS.blockedSightline, 0.85);
+  context.lineWidth = 1.5;
+  context.setLineDash([5, 4]);
+  context.strokeStyle = THEME_COLORS.blockedSightline;
   context.stroke(blockedPath);
+  context.setLineDash([]);
+  context.lineWidth = kills.length > 100 ? 1.25 : 2;
+  context.strokeStyle = THEME_COLORS.activeSightline;
+  context.stroke(activePath);
 }
 
 function drawAnchorDots(
@@ -172,6 +133,9 @@ function drawAnchorDots(
     path.moveTo(x + 2.4, y);
     path.arc(x, y, 2.4, 0, Math.PI * 2);
   }
+  context.lineWidth = 2;
+  context.strokeStyle = PANEL_BACKGROUND;
+  context.stroke(path);
   context.fillStyle = THEME_COLORS.opAnchor;
   context.fill(path);
 }
@@ -238,7 +202,7 @@ function drawClusters(
   context.strokeStyle = '#0A1017';
   context.stroke(circlePath);
   context.fillStyle = THEME_COLORS.clusterInk;
-  context.font = `700 11px ${FONT_SANS}`;
+  context.font = `700 12px ${FONT_SANS}`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   for (const label of labels) {
@@ -260,10 +224,10 @@ function drawHandle(
   context.fillStyle = color;
   context.fill();
   context.lineWidth = 2;
-  context.strokeStyle = selected ? '#FFFFFF' : '#DDE6F0';
+  context.strokeStyle = selected ? '#F3F7FA' : PANEL_BACKGROUND;
   context.stroke();
   context.fillStyle = '#0A1017';
-  context.font = `700 ${selected ? 10 : 9}px ${FONT_SANS}`;
+  context.font = `700 12px ${FONT_SANS}`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.fillText(label, x, y + 0.5);
@@ -279,9 +243,8 @@ function drawUtilities(
 ): void {
   for (let index = 0; index < utilities.length; index++) {
     const utility = utilities[index];
-    const type = utilityTypeById(utility.typeId);
     const selected = utility.id === selectedUtilityId;
-    const color = type.color;
+    const color = selected ? THEME_COLORS.selectedUtility : THEME_COLORS.clusterBadge;
     if (utility.kind === 'circle') {
       const { u, v } = gameToMinimap(utility.x, utility.y, map);
       const cx = u * width;
@@ -299,18 +262,10 @@ function drawUtilities(
         context.beginPath();
         context.ellipse(cx, cy, rx + 3, ry + 3, 0, 0, Math.PI * 2);
         context.lineWidth = 1;
-        context.strokeStyle = hexToRgba('#FFFFFF', 0.7);
-        context.stroke();
-        drawHandle(context, cx, cy, color, true, String(index + 1));
-      } else {
-        context.beginPath();
-        context.arc(cx, cy, 4.5, 0, Math.PI * 2);
-        context.fillStyle = color;
-        context.fill();
-        context.lineWidth = 1.5;
-        context.strokeStyle = '#0A1017';
+        context.strokeStyle = hexToRgba(THEME_COLORS.opAnchor, 0.7);
         context.stroke();
       }
+      drawHandle(context, cx, cy, color, selected, String(index + 1));
       continue;
     }
     const a = gameToMinimap(utility.ax, utility.ay, map);
@@ -342,7 +297,7 @@ function drawUtilities(
     context.strokeStyle = color;
     context.stroke();
     context.fillStyle = color;
-    context.font = `700 11px ${FONT_SANS}`;
+    context.font = `700 12px ${FONT_SANS}`;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.fillText(String(index + 1), mx, my + 0.5);
@@ -363,7 +318,7 @@ function drawKeyboardCursor(
   const x = cursor.u * width;
   const y = cursor.v * height;
   context.save();
-  context.strokeStyle = '#7DD3FC';
+  context.strokeStyle = THEME_COLORS.selectedUtility;
   context.lineWidth = 2;
   context.beginPath();
   context.moveTo(x - 10, y);
@@ -395,18 +350,22 @@ export function drawFrame(
   const map = state.mapMeta;
   if (!map) {
     context.fillStyle = FALLBACK_MUTED;
-    context.font = `600 14px ${FONT_SANS}`;
+    context.font = `600 15px ${FONT_SANS}`;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.fillText('Loading OpZone data...', width / 2, height / 2);
     return;
   }
 
-  const hasImage = state.image !== null && state.imageStatus === 'loaded';
-  if (hasImage && state.image) {
+  drawGrid(context, width, height);
+  if (state.image && state.imageStatus === 'loaded') {
     context.drawImage(state.image, 0, 0, width, height);
-  } else {
-    drawFallbackGrid(context, width, height);
+  } else if (state.imageStatus === 'loading') {
+    context.textAlign = 'left';
+    context.textBaseline = 'top';
+    context.fillStyle = FALLBACK_MUTED;
+    context.font = `500 13px ${FONT_SANS}`;
+    context.fillText('Loading map...', 12, 12);
   }
 
   drawSightlines(context, width, height, map, state.kills, state.blocked);
@@ -418,11 +377,8 @@ export function drawFrame(
   }
   drawUtilities(context, width, height, map, state.utilities, state.selectedUtilityId);
   drawKeyboardCursor(context, width, height, state.keyboardCursor);
-  if (!hasImage) {
-    drawFallbackMessage(context, width, height, map, state.imageStatus);
-  }
 
-  context.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+  context.strokeStyle = 'rgba(148, 163, 184, 0.20)';
   context.lineWidth = 1;
   context.strokeRect(0.5, 0.5, width - 1, height - 1);
 }

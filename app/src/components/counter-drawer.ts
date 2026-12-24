@@ -122,8 +122,7 @@ export class CounterDrawer {
     this.rounds.replaceChildren();
     if (state.deaths.length === 0) {
       this.empty.hidden = false;
-      this.empty.textContent =
-        'No Operator deaths recorded for this slice. There are no counter rounds to list.';
+      this.empty.textContent = 'No Operator deaths match these filters.';
     } else {
       this.empty.hidden = true;
       for (const death of state.deaths) {
@@ -139,7 +138,7 @@ export class CounterDrawer {
     const head = document.createElement('div');
     head.className = 'round-head';
     const left = document.createElement('span');
-    left.textContent = `series ${death.series_id} | ${death.round_id}`;
+    left.textContent = `Series ${death.series_id} / ${death.round_id}`;
     const right = document.createElement('span');
     right.textContent = formatClock(death.clock_s);
     head.append(left, right);
@@ -152,10 +151,10 @@ export class CounterDrawer {
     const preUtil = document.createElement('div');
     preUtil.className = 'round-pre-util';
     if (death.pre_util.length === 0) {
-      preUtil.textContent = 'pre_util: none recorded within 5 s before death';
+      preUtil.textContent = 'No enemy utility in the previous 5 s.';
     } else {
       const strong = document.createElement('strong');
-      strong.textContent = 'pre_util (temporal proximity within 5 s before death, not confirmed effect): ';
+      strong.textContent = 'Previous 5 s (effect unconfirmed): ';
       preUtil.appendChild(strong);
       preUtil.appendChild(
         document.createTextNode(
