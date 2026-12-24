@@ -107,7 +107,7 @@ The frontend suite runs 130 tests across 6 files and the pipeline suite runs 31 
 - Sightlines are 2D horizontal projections using in-game x and y only. No elevation, no 3D wall geometry and no one-way smoke physics. A smoke blocks when its 2D circle meets the sightline segment; a wall blocks when its 2D segment crosses it.
 - `pre_util` lists opponent utility cast within 5 seconds before a death, up to 3 entries, closest first. It is temporal proximity, not a confirmed blind, hit or effect.
 - Operator deaths use Operator possession at barrier drop, read from the freeze-end inventory. Mid-round drops and pickups are not tracked.
-- Out-of-map records are skipped at extraction and counted. The latest run skipped 4 Operator kill records and 20 Operator death records whose positions mapped outside [0, 1]; nothing is sampled or dropped for size.
+- The extractor skips and counts records whose positions map outside [0, 1]. Nothing is sampled or dropped for size.
 - The solver is greedy, not an exhaustive optimum, and the UI runs it for k = 1 or 2 circular smokes only.
 - Counter Drawer rounds carry series id, round id and round clock. No VOD URL or VOD timestamp is stored.
 

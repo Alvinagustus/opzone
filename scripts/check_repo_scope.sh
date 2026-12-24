@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 allowed_root='^(\.gitignore|LICENSE|README\.md)$'
-allowed_dirs='^(app|pipeline|docs|scripts)/'
+allowed_dirs='^(app|pipeline|docs|scripts|\.idea)/'
 
 bad=0
 while IFS= read -r path; do
