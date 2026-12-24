@@ -19,10 +19,10 @@ Earlier review edits were already present, including changes in `pipeline/`. Thi
 
 ## Verification
 
-All five commands exited 0. PowerShell ran npm with `--prefix app`, pytest with the Python 3.14 virtual environment reported by PyCharm, and the two shell scripts separately with Git Bash.
+All five commands exited 0 during the redesign pass (PowerShell ran npm with `--prefix app`, pytest with the Python 3.14 virtual environment reported by PyCharm, and the two shell scripts separately with Git Bash). Subsequent feature additions (VCT/GC circuit filter, Counter Drawer aggregate summary, shareable URL state, PNG export, and Python 3.11–3.13 `zstandard` fallback) expanded the frontend suite to **145 Vitest tests across 7 files** while keeping all **31 pytest tests** and both guardrails passing.
 
 <details>
-<summary>Command output: 139 Vitest tests, production build, 31 pytest tests and both guardrails</summary>
+<summary>Redesign pass verification log: 139 Vitest tests, production build, 31 pytest tests and both guardrails (now 145 Vitest tests across 7 files)</summary>
 
 `npm test` in `app/`
 
