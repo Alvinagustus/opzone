@@ -74,6 +74,7 @@ export class TacticalMap {
   private frameHandle = 0;
   private drag: DragState | null = null;
   private keyboardCursor: UvPoint | null = null;
+  private pointerFocus = false;
 
   constructor(canvas: HTMLCanvasElement, callbacks: TacticalMapCallbacks) {
     this.canvas = canvas;
@@ -118,6 +119,11 @@ export class TacticalMap {
   }
 
   private handlePointerDown = (event: PointerEvent): void => {
+    this.pointerFocus = true;
+    if (this.keyboardCursor !== null) {
+      this.keyboardCursor = null;
+      this.requestRender();
+    }
     if (event.pointerType === 'mouse' && event.button !== 0) {
       return;
     }
@@ -238,6 +244,10 @@ export class TacticalMap {
   };
 
   private handleFocus = (): void => {
+    if (this.pointerFocus) {
+      this.pointerFocus = false;
+      return;
+    }
     if (!this.keyboardCursor) {
       this.keyboardCursor = { u: 0.5, v: 0.5 };
       this.emitKeyboardCursor();

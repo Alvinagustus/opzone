@@ -31,7 +31,7 @@ SPLIT_TRANSFORM = {
     "y_scalar_to_add": 0.697578,
 }
 
-PRD_KILL_FIELDS = [
+EXPECTED_KILL_KEYS = [
     "series_id",
     "round_id",
     "clock_s",
@@ -45,7 +45,7 @@ PRD_KILL_FIELDS = [
     "vic_x",
     "vic_y",
 ]
-PRD_DEATH_FIELDS = [
+EXPECTED_DEATH_KEYS = [
     "series_id",
     "round_id",
     "clock_s",
@@ -59,8 +59,8 @@ PRD_DEATH_FIELDS = [
     "killer_weapon",
     "pre_util",
 ]
-KILL_INDEX = {name: index for index, name in enumerate(PRD_KILL_FIELDS)}
-DEATH_INDEX = {name: index for index, name in enumerate(PRD_DEATH_FIELDS)}
+KILL_INDEX = {name: index for index, name in enumerate(EXPECTED_KILL_KEYS)}
+DEATH_INDEX = {name: index for index, name in enumerate(EXPECTED_DEATH_KEYS)}
 
 
 def test_game_to_minimap_uses_verified_formula():
@@ -678,8 +678,8 @@ def test_build_bundle_encodes_compact_rows():
     )
     assert list(bundle) == ["meta", "teams", "field_order", "kills", "deaths"]
     assert bundle["field_order"] == {
-        "kills": PRD_KILL_FIELDS,
-        "deaths": PRD_DEATH_FIELDS,
+        "kills": EXPECTED_KILL_KEYS,
+        "deaths": EXPECTED_DEATH_KEYS,
     }
     assert bundle["meta"] == {
         "generated_at": "2026-01-01T00:00:00Z",
@@ -723,8 +723,8 @@ def test_saved_bundle_schema_counts_and_calibration():
     maps = bundle_schema.load_maps(MAPS_PATH)
     assert list(bundle) == ["meta", "teams", "field_order", "kills", "deaths"]
     assert bundle["field_order"] == {
-        "kills": PRD_KILL_FIELDS,
-        "deaths": PRD_DEATH_FIELDS,
+        "kills": EXPECTED_KILL_KEYS,
+        "deaths": EXPECTED_DEATH_KEYS,
     }
     assert bundle_schema.validate_bundle(bundle, maps) == []
     assert BUNDLE_PATH.stat().st_size <= bundle_schema.MAX_BUNDLE_BYTES
@@ -899,11 +899,11 @@ def test_bundle_validator_rejects_bad_meta_and_field_order():
     assert any("series_count" in error for error in errors)
 
     bad_order = copy.deepcopy(bundle)
-    bad_order["field_order"]["kills"] = list(
-        reversed(bad_order["field_order"]["kills"])
-    )
+    bad_order["field_order"]["kills"].reverse()
+    bad_order["field_order"]["deaths"].reverse()
     errors = bundle_schema.validate_bundle(bad_order, maps)
-    assert any("field_order.kills" in error for error in errors)
+    assert "field_order.kills must match the canonical kill field order" in errors
+    assert "field_order.deaths must match the canonical death field order" in errors
 
     extra = copy.deepcopy(bundle)
     extra["extra"] = 1

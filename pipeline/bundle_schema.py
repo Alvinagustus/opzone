@@ -288,9 +288,9 @@ def validate_bundle(
         if set(field_order.keys()) != set(EXPECTED_FIELD_ORDER):
             fail("field_order must have exactly keys kills, deaths")
         if field_order.get("kills") != list(KILL_KEYS):
-            fail("field_order.kills must match the PRD kill field order")
+            fail("field_order.kills must match the canonical kill field order")
         if field_order.get("deaths") != list(DEATH_KEYS):
-            fail("field_order.deaths must match the PRD death field order")
+            fail("field_order.deaths must match the canonical death field order")
 
     kills = bundle.get("kills")
     deaths = bundle.get("deaths")

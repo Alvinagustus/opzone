@@ -30,9 +30,10 @@ import { Controls } from './components/controls';
 import { StatsPanel } from './components/stats-panel';
 import { CounterDrawer } from './components/counter-drawer';
 import { requireElement } from './dom';
-import { applyLegendLabels, applyThemeColors } from './theme';
+import { applyThemeColors } from './theme';
 import {
   applyDrag,
+  applyFilters,
   buildDrawerState,
   closedDrawer,
   deriveSlice,
@@ -43,18 +44,14 @@ import {
   teamLabel,
   type AppState,
 } from './state';
-import { formatPoint, playerLabel, sideLabel } from './format';
+import { formatCount, playerLabel, sideLabel } from './format';
 
-function corpusSummaryText(bundle: OpBundle, maps: MapsFile): string {
-  return `${bundle.meta.op_kills_count.toLocaleString(
-    'en-US',
-  )} Operator kills | ${bundle.meta.op_deaths_count.toLocaleString(
-    'en-US',
-  )} Operator deaths | ${bundle.meta.series_count.toLocaleString(
-    'en-US',
-  )} series | ${bundle.meta.games_count.toLocaleString('en-US')} games | ${
-    bundle.teams.length
-  } teams | ${maps.maps.length} maps`;
+function renderCorpusSummary(bundle: OpBundle, maps: MapsFile): void {
+  const { meta } = bundle;
+  requireElement<HTMLElement>('corpus-summary').textContent =
+    `${formatCount(meta.op_kills_count)} kills / ${formatCount(meta.series_count)} series`;
+  requireElement<HTMLElement>('corpus-details').textContent =
+    `${formatCount(meta.op_kills_count)} Operator kills and ${formatCount(meta.op_deaths_count)} Operator deaths across ${formatCount(meta.games_count)} games, ${bundle.teams.length} teams and ${maps.maps.length} maps.`;
 }
 
 async function loadAppState(): Promise<AppState> {
@@ -99,7 +96,6 @@ async function loadAppState(): Promise<AppState> {
 
 export async function boot(): Promise<void> {
   applyThemeColors(document.documentElement);
-  applyLegendLabels(document);
   const loading = requireElement<HTMLElement>('app-loading');
   const errorBox = requireElement<HTMLElement>('app-error');
   const shell = requireElement<HTMLElement>('main');
@@ -119,14 +115,12 @@ export async function boot(): Promise<void> {
   loading.hidden = true;
   shell.hidden = false;
 
-  requireElement<HTMLElement>('corpus-summary').textContent = corpusSummaryText(
-    state.bundle,
-    state.maps,
-  );
+  renderCorpusSummary(state.bundle, state.maps);
 
   const canvas = requireElement<HTMLCanvasElement>('map-canvas');
   const statsPanel = new StatsPanel();
   const mapTitle = requireElement<HTMLElement>('map-heading');
+  const mapScale = requireElement<HTMLElement>('map-scale');
   const mapSubheading = requireElement<HTMLElement>('map-subheading');
   const calloutToggle = requireElement<HTMLInputElement>('toggle-callouts');
   const retryButton = requireElement<HTMLButtonElement>('retry-image');
@@ -207,7 +201,7 @@ export async function boot(): Promise<void> {
       state.image = null;
       state.imageStatus = 'error';
       statsPanel.setNotice(
-        `Minimap image for ${mapMeta.name} failed to load. Showing the calibrated grid fallback with the same sightline coordinates. Toggle Callout labels to show callout names.`,
+        `${mapMeta.name} image unavailable. The grid is calibrated. Turn on callout labels for landmarks.`,
       );
     }
     retryButton.hidden = state.imageStatus !== 'error';
@@ -219,9 +213,10 @@ export async function boot(): Promise<void> {
     statsPanel.render(state.slice.stats, state.slice.deaths.length, true);
     statsPanel.renderUtilityList(state.utilities, state.selectedUtilityId);
     mapTitle.textContent = mapMeta.name;
-    mapSubheading.textContent = `${teamLabel(state.bundle.teams, state.filters.team)} | ${sideLabel(
+    mapScale.style.setProperty('--ten-metres', String(Math.abs(mapMeta.x_multiplier) * 1000));
+    mapSubheading.textContent = `${teamLabel(state.bundle.teams, state.filters.team)} · ${sideLabel(
       state.filters.side,
-    )} | ${playerLabel(state.filters.player)} | ${PHASE_LABELS[state.filters.phase]}`;
+    )} · ${playerLabel(state.filters.player)} · ${PHASE_LABELS[state.filters.phase]}`;
     canvas.setAttribute(
       'aria-label',
       `Tactical minimap for ${mapMeta.name}. ${state.slice.stats.activeKills} active sightlines, ${state.slice.deaths.length} Operator deaths, ${state.slice.stats.blockedKills} blocked. Click to place the selected utility. Click an Operator death cross or a kill cluster badge to open the counter drawer.`,
@@ -262,7 +257,7 @@ export async function boot(): Promise<void> {
     const type: UtilityType = controls.getSelectedType();
     if (type.kind === 'wall') {
       statsPanel.setNotice(
-        'Auto-Optimize Smoke is only available for circular smokes. Select one of the circular utility types first.',
+        'Select a circular smoke to run the solver.',
       );
       return;
     }
@@ -271,10 +266,10 @@ export async function boot(): Promise<void> {
     const centers = optimizeSmokes(state.slice.kills, type.radius, k);
     if (centers.length === 0) {
       statsPanel.showSolverResult(
-        `Auto-Optimize found no placeable smoke for k = ${k} on this slice: ${state.slice.kills.length} active sightlines.`,
+        `No placement found for k = ${k} with ${state.slice.kills.length} active sightlines.`,
       );
       statsPanel.setNotice(
-        'The solver found no candidate covering any active sightline in this slice.',
+        'No suggested smoke covers a sightline. Try different filters.',
       );
       return;
     }
@@ -285,15 +280,8 @@ export async function boot(): Promise<void> {
     state.selectedUtilityId = state.utilities[0]?.id ?? null;
     state.slice = { ...state.slice, stats: computeBlockStats(state.slice.kills, state.utilities) };
     statsPanel.setNotice('');
-    const centerText = centers
-      .map((center, index) => `#${index + 1} ${formatPoint(center)}`)
-      .join(', ');
     statsPanel.showSolverResult(
-      `Auto-Optimize Smoke (${utilityLabel(type)}, radius ${type.radius} units, k = ${k}): ${centerText}. Before ${beforeBlocked} blocked (${formatPercent(
-        beforePercent,
-      )}) to after ${state.slice.stats.blockedKills} blocked (${formatPercent(
-        state.slice.stats.deniedPercent,
-      )}) of ${state.slice.kills.length} active sightlines.`,
+      `${utilityLabel(type)} (k = ${k}): ${beforeBlocked} blocked (${formatPercent(beforePercent)}) to ${state.slice.stats.blockedKills} blocked (${formatPercent(state.slice.stats.deniedPercent)}).`,
     );
     render();
   }
@@ -386,7 +374,7 @@ export async function boot(): Promise<void> {
   const controls = new Controls(
     {
       onFiltersChange: (filters) => {
-        state.filters = filters;
+        applyFilters(state, filters);
         state.drawer = closedDrawer();
         drawer.close();
         statsPanel.setNotice('');
@@ -426,6 +414,7 @@ export async function boot(): Promise<void> {
   openDrawerButton.addEventListener('click', () => {
     openCounterDrawer(null);
   });
+  openDrawerButton.disabled = false;
 
   canvas.addEventListener('keydown', (event) => {
     if (state.selectedUtilityId === null) {
@@ -435,7 +424,8 @@ export async function boot(): Promise<void> {
     if (!utility) {
       return;
     }
-    const action = nudgeForKey(event.key, event.shiftKey);
+    const mapMeta = currentMapMeta();
+    const action = nudgeForKey(event.key, event.shiftKey, mapMeta);
     if (!action) {
       return;
     }
@@ -450,7 +440,7 @@ export async function boot(): Promise<void> {
       return;
     }
     event.preventDefault();
-    nudgeUtility(utility, action.dx, action.dy, currentMapMeta());
+    nudgeUtility(utility, action.dx, action.dy, mapMeta);
     refreshUtilities(true, true);
   });
 

@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { NUDGE_STEP, NUDGE_STEP_LARGE } from '../src/constants';
 import {
   computeBlockStats,
   emptyBlockStats,
@@ -13,9 +15,67 @@ import {
   wallLength,
 } from '../src/data/utilities';
 import { optimizeSmokes } from '../src/data/solver';
+import { gameToMinimap, minimapToGame } from '../src/geometry';
+import { applyFilters, nudgeForKey, nudgeUtility } from '../src/state';
+import type { Filters, MapsFile } from '../src/types';
 import { makeKill, makeSmoke, makeTestMap, makeWall } from './fixtures/records';
 
 const MAP_META = makeTestMap();
+
+describe('keyboard nudging', () => {
+  const { maps } = JSON.parse(
+    fs.readFileSync(new URL('../public/data/maps.json', import.meta.url), 'utf-8'),
+  ) as MapsFile;
+  const mirrored = { ...MAP_META, x_multiplier: -0.0001, y_multiplier: 0.0001 };
+
+  it.each([
+    { key: 'ArrowRight', du: 1, dv: 0 },
+    { key: 'ArrowLeft', du: -1, dv: 0 },
+    { key: 'ArrowDown', du: 0, dv: 1 },
+    { key: 'ArrowUp', du: 0, dv: -1 },
+  ])('moves $key in screen coordinates with and without Shift', ({ key, du, dv }) => {
+    for (const map of [...maps, mirrored]) {
+      const center = minimapToGame(0.5, 0.5, map);
+      for (const shiftKey of [false, true]) {
+        const step = shiftKey ? NUDGE_STEP_LARGE : NUDGE_STEP;
+        const smoke = makeSmoke(center.x, center.y, 410);
+        const { dx, dy } = nudgeForKey(key, shiftKey, map)!;
+        nudgeUtility(smoke, dx, dy, map);
+        const { u, v } = gameToMinimap(smoke.x, smoke.y, map);
+        expect(u, map.key).toBeCloseTo(0.5 + du * step * Math.abs(map.x_multiplier), 10);
+        expect(v, map.key).toBeCloseTo(0.5 + dv * step * Math.abs(map.y_multiplier), 10);
+      }
+    }
+  });
+});
+
+describe('utility placement across filters', () => {
+  const filters: Filters = { team: 'all', map: 'split', side: 'defense', player: 'all', phase: 'all' };
+
+  it('clears placements and selection when switching maps', () => {
+    const utilities = [makeSmoke(0, 0, 410), makeWall(0, 0, 0, 1000, { id: 2 })];
+    const state = { filters, utilities, selectedUtilityId: 2 };
+    applyFilters(state, { ...filters, map: 'haven' });
+    expect(state.filters.map).toBe('haven');
+    expect(state.utilities).toEqual([]);
+    expect(state.selectedUtilityId).toBeNull();
+  });
+
+  it.each<Partial<Filters>>([
+    { team: '79' },
+    { side: 'attack' },
+    { player: 'Alpha' },
+    { phase: 'early' },
+  ])('keeps placements and selection on the same map for %o', (change) => {
+    const smoke = makeSmoke(0, 0, 410);
+    const state = { filters, utilities: [smoke], selectedUtilityId: smoke.id };
+    const next = { ...filters, ...change };
+    applyFilters(state, next);
+    expect(state.filters).toEqual(next);
+    expect(state.utilities).toEqual([smoke]);
+    expect(state.selectedUtilityId).toBe(smoke.id);
+  });
+});
 
 describe('utility radii', () => {
   it('uses the exact game-unit radii', () => {

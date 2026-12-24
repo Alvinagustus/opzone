@@ -7,6 +7,7 @@ import type {
   KillRecord,
   MapMeta,
   MapsFile,
+  MapTransform,
   OpBundle,
   PlacedUtility,
   Team,
@@ -74,6 +75,17 @@ export function filtersFromSlice(slice: CounterSlice): Filters {
     player: slice.player ?? 'all',
     phase: slice.phase,
   };
+}
+
+export function applyFilters(
+  state: Pick<AppState, 'filters' | 'utilities' | 'selectedUtilityId'>,
+  filters: Filters,
+): void {
+  if (filters.map !== state.filters.map) {
+    state.utilities = [];
+    state.selectedUtilityId = null;
+  }
+  state.filters = filters;
 }
 
 /** Derive the filtered kills, deaths, clusters and coverage for a filter set. */
@@ -194,20 +206,22 @@ export interface NudgeAction {
   deselect: boolean;
 }
 
-/** Keyboard action mapping for the selected utility on the map canvas. */
-export function nudgeForKey(key: string, shiftKey: boolean): NudgeAction | null {
+/** Screen right follows game Y and screen down follows game X, with map-specific signs. */
+export function nudgeForKey(key: string, shiftKey: boolean, map: MapTransform): NudgeAction | null {
   const step = shiftKey ? NUDGE_STEP_LARGE : NUDGE_STEP;
+  const right = Math.sign(map.x_multiplier) * step;
+  const down = Math.sign(map.y_multiplier) * step;
   if (key === 'ArrowLeft') {
-    return { dx: -step, dy: 0, deleteSelected: false, deselect: false };
+    return { dx: 0, dy: -right, deleteSelected: false, deselect: false };
   }
   if (key === 'ArrowRight') {
-    return { dx: step, dy: 0, deleteSelected: false, deselect: false };
+    return { dx: 0, dy: right, deleteSelected: false, deselect: false };
   }
   if (key === 'ArrowUp') {
-    return { dx: 0, dy: step, deleteSelected: false, deselect: false };
+    return { dx: -down, dy: 0, deleteSelected: false, deselect: false };
   }
   if (key === 'ArrowDown') {
-    return { dx: 0, dy: -step, deleteSelected: false, deselect: false };
+    return { dx: down, dy: 0, deleteSelected: false, deselect: false };
   }
   if (key === 'Delete' || key === 'Backspace') {
     return { dx: 0, dy: 0, deleteSelected: true, deselect: false };
