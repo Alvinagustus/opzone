@@ -25,8 +25,6 @@ def _fetch(source_url: str) -> list[dict[str, Any]]:
         headers={"Accept": "application/json", "User-Agent": "OpZone/1.0"},
     )
     with urllib.request.urlopen(request, timeout=30) as response:
-        if response.status != 200:
-            raise RuntimeError(f"valorant-api returned HTTP {response.status}")
         payload = json.load(response)
     data = payload.get("data")
     if payload.get("status") != 200 or not isinstance(data, list):

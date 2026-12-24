@@ -10,25 +10,21 @@ from pathlib import Path
 from typing import Any, Mapping
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from geometry import game_to_minimap  # noqa: E402
-from extract_opzone import (  # noqa: E402
-    DEATH_KEYS,
+from bundle_schema import (  # noqa: E402
     DEFAULT_MAPS,
     DEFAULT_OUT,
     KILL_KEYS,
+    calibration_coverage,
+    decode_rows,
     load_maps,
     validate_bundle,
 )
+from geometry import game_to_minimap  # noqa: E402
 
 
-def _decoded(
-    rows: Any, keys: tuple[str, ...]
-) -> list[dict[str, Any]]:
-    records: list[dict[str, Any]] = []
-    for row in rows or []:
-        if isinstance(row, (list, tuple)) and len(row) == len(keys):
-            records.append(dict(zip(keys, row)))
-    return records
+def check(bundle: Mapping[str, Any], maps: Mapping[str, Mapping[str, Any]]) -> tuple[int, int]:
+    """Return (inside, total) point counts for every kill and death point."""
+    return calibration_coverage(bundle, maps)
 
 
 def _nearest_callout(
@@ -48,50 +44,28 @@ def _callout_label(callout: Mapping[str, Any]) -> str:
     return f"{name} ({region})" if region else name
 
 
-def check(bundle: Mapping[str, Any], maps: Mapping[str, Mapping[str, Any]]) -> tuple[int, int]:
-    """Return (inside, total) point counts for every kill and death point."""
-    inside = 0
-    total = 0
-    for record in _decoded(bundle.get("kills"), KILL_KEYS):
-        map_meta = maps[record["map"]]
-        for x_key, y_key in (("op_x", "op_y"), ("vic_x", "vic_y")):
-            total += 1
-            u, v = game_to_minimap(record[x_key], record[y_key], map_meta)
-            if 0.0 <= u <= 1.0 and 0.0 <= v <= 1.0:
-                inside += 1
-    for record in _decoded(bundle.get("deaths"), DEATH_KEYS):
-        map_meta = maps[record["map"]]
-        total += 1
-        u, v = game_to_minimap(record["x"], record["y"], map_meta)
-        if 0.0 <= u <= 1.0 and 0.0 <= v <= 1.0:
-            inside += 1
-    return inside, total
-
-
 def pick_examples(
     bundle: Mapping[str, Any], count: int = 3
 ) -> list[Mapping[str, Any]]:
     """Pick first kills from distinct maps, then fill from any remaining kills."""
-    kills = _decoded(bundle.get("kills"), KILL_KEYS)
-    chosen: list[Mapping[str, Any]] = []
-    chosen_ids: set[int] = set()
+    kills = decode_rows(bundle.get("kills"), KILL_KEYS)
+    chosen_indices: list[int] = []
     seen_maps: set[str] = set()
-    for record in kills:
+    for index, record in enumerate(kills):
         if record["map"] in seen_maps:
             continue
         seen_maps.add(record["map"])
-        chosen.append(record)
-        chosen_ids.add(id(record))
-        if len(chosen) == count:
-            return chosen
-    for record in kills:
-        if id(record) in chosen_ids:
+        chosen_indices.append(index)
+        if len(chosen_indices) == count:
+            return [kills[i] for i in chosen_indices]
+    chosen_set = set(chosen_indices)
+    for index, record in enumerate(kills):
+        if index in chosen_set:
             continue
-        chosen.append(record)
-        chosen_ids.add(id(record))
-        if len(chosen) == count:
+        chosen_indices.append(index)
+        if len(chosen_indices) == count:
             break
-    return chosen
+    return [kills[i] for i in chosen_indices]
 
 
 def _format_example(
