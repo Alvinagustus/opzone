@@ -57,7 +57,7 @@ bash scripts/check_repo_scope.sh
 
 ## Using it
 
-1. Pick Team, Map, Side, Player and round clock. The view opens on Haven defense, the densest slice, with 1,342 sightlines. Player options come from the current Team/Map/Side kill slice.
+1. Pick Team, Map, Side, Player and round clock. The view opens on Cloud9, Pearl, Defense, with 17 sightlines (a readable slice in the 10 to 60 range). `All Pro Corpus` stays available as the first Team option for viewing the full corpus. Player options come from the current Team/Map/Side kill slice.
 2. Pick a counter utility and click the map to place it. Drag a smoke center or a wall endpoint to move it. Arrow keys nudge the selected utility by 100 units (500 with Shift). Delete or Backspace removes it, and Delete selected and Clear all are in the placed utilities panel. Placement stops at 3 utilities.
 3. Read % Sightlines Denied and Pro Kills Prevented in Live coverage. Blocked sightlines turn slate on the map.
 4. Pick k = 1 or k = 2 and press Auto-Optimize Smoke to replace the placed utilities with suggested centers for the selected circular smoke. Suggestions stay draggable. The button is disabled while Viper Toxic Screen is selected.
@@ -72,7 +72,7 @@ GRID feeds ($STL_DATA_DIR) -> extract_opzone.py -> app/public/data/opzone_bundle
 maps.json + opzone_bundle.json -> TypeScript geometry -> live minimap, solver, brief
 ```
 
-`fetch_maps.py` pulls map metadata from valorant-api.com and writes calibration scalars and callouts to `maps.json`. `extract_opzone.py` streams the GRID event and ability feeds, keeps valid games, drops rolled-back games, and emits each Operator kill and death as one compact row. The frontend decodes each row through `field_order`, reads map calibration from `maps.json`, and runs the same filters on kills and deaths. `app/src/geometry.ts` mirrors `pipeline/geometry.py` for the minimap transform, blocking tests and greedy solver. Minimap images load from `minimap_url` and fall back to a calibrated grid if an image fails. [docs/METHODOLOGY.md](docs/METHODOLOGY.md) covers formulas, field definitions, extraction rules and frontend details.
+`fetch_maps.py` pulls map metadata from valorant-api.com and writes calibration scalars and callouts to `maps.json`. `pipeline/sources.py` handles GRID feed discovery and streaming, `pipeline/bundle_schema.py` validates and encodes the compact row schema, and `pipeline/extract_opzone.py` coordinates extraction to emit each Operator kill and death as one compact row. The frontend decodes each row through `field_order`, reads map calibration from `maps.json`, and runs the same filters on kills and deaths. `app/src/geometry.ts` mirrors `pipeline/geometry.py` for the minimap transform and blocking tests, and delegates the greedy solver to `app/src/geometry-solver.ts` (backed by spatial grid helpers in `app/src/grid.ts`). Minimap images load from `minimap_url` and fall back to a calibrated grid if an image fails. [docs/METHODOLOGY.md](docs/METHODOLOGY.md) covers formulas, field definitions, extraction rules and frontend details.
 
 ## Data
 
@@ -100,7 +100,7 @@ bash scripts/check_no_data.sh
 bash scripts/check_repo_scope.sh
 ```
 
-The frontend suite runs 62 tests and the pipeline suite 18. A fresh extraction reproduces the committed bundle row for row (8,187 kills, 7,026 deaths; only `generated_at` differs).
+The frontend suite runs 130 tests across 6 files and the pipeline suite runs 31 tests. A fresh extraction reproduces the committed bundle row for row (8,187 kills, 7,026 deaths; only `generated_at` differs).
 
 ## Limits
 
@@ -115,7 +115,7 @@ The frontend suite runs 62 tests and the pipeline suite 18. A fresh extraction r
 
 ```text
 app/       Vite + TypeScript frontend: index.html, package.json, package-lock.json, src/, tests/, public/data/
-pipeline/  map fetch, bundle extraction, calibration check, geometry, Python tests
+pipeline/  sources, bundle schema, extraction, map fetch, calibration check, geometry, Python tests
 docs/      METHODOLOGY.md
 scripts/   data and repository scope guards
 ```
