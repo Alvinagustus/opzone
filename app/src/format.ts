@@ -5,7 +5,7 @@ export function formatCount(value: number): string {
   return Math.round(value).toLocaleString('en-US');
 }
 
-export function formatCoordinate(value: number): string {
+function formatCoordinate(value: number): string {
   if (!Number.isFinite(value)) {
     return '0';
   }
@@ -43,4 +43,8 @@ export function hexToRgba(hex: string, alpha: number): string {
 
 export function sideLabel(side: 'attack' | 'defense'): string {
   return side === 'attack' ? 'Attack' : 'Defense';
+}
+
+export function playerLabel(player: string): string {
+  return player === 'all' ? 'All players' : player;
 }

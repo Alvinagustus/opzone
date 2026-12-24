@@ -1,3 +1,6 @@
+/* ==========================================================================
+   OpZone tactical theme: tokens
+   ========================================================================== */
 :root {
   --bg-primary: #070c12;
   --bg-surface: #0e1620;
@@ -12,10 +15,8 @@
   --accent-ink: #150306;
   --accent-soft: rgba(255, 70, 85, 0.16);
   --focus-ring: #7dd3fc;
-  --good: #6ee7b7;
   --warn: #f5a65b;
   --danger: #ff6b7a;
-  --blocked: #64748b;
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
@@ -29,6 +30,9 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* ==========================================================================
+   Base and accessibility
+   ========================================================================== */
 *,
 *::before,
 *::after {
@@ -95,6 +99,9 @@ textarea {
   border: 0;
 }
 
+/* ==========================================================================
+   Header, loading and error states
+   ========================================================================== */
 .skip-link {
   position: absolute;
   inset-inline-start: var(--space-4);
@@ -177,6 +184,9 @@ textarea {
   color: var(--ink-primary);
 }
 
+/* ==========================================================================
+   Layout shell and panels
+   ========================================================================== */
 .app-shell {
   max-width: 1600px;
   margin-inline: auto;
@@ -214,6 +224,9 @@ textarea {
   margin-bottom: var(--space-2);
 }
 
+/* ==========================================================================
+   Controls: filters, utility palette, solver, placed list
+   ========================================================================== */
 .field-grid {
   display: grid;
   gap: var(--space-3);
@@ -311,6 +324,7 @@ select:hover {
   text-align: start;
   padding: 8px 10px;
   min-height: 54px;
+  min-width: 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--bg-input);
@@ -337,6 +351,12 @@ select:hover {
   font-size: 12px;
   color: var(--ink-muted);
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* Radius tokens like "4.1m (410u)" stay on one line; the wall note may wrap. */
+.utility-option .utility-meta-radius {
+  white-space: nowrap;
 }
 
 .utility-dot {
@@ -518,6 +538,9 @@ select:hover {
   margin-top: var(--space-3);
 }
 
+/* ==========================================================================
+   Map stage: canvas, status, legend, pointer readout
+   ========================================================================== */
 .map-stage {
   display: grid;
   gap: var(--space-3);
@@ -603,26 +626,26 @@ select:hover {
 
 .swatch-active {
   height: 2px;
-  background: #ff4655;
+  background: var(--color-active-sightline, #ff4655);
 }
 
 .swatch-blocked {
   height: 2px;
-  background: #64748b;
+  background: var(--color-blocked-sightline, #64748b);
 }
 
 .swatch-anchor {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #ff8a94;
+  background: var(--color-op-anchor, #ff8a94);
 }
 
 .swatch-death {
   width: 10px;
   height: 10px;
   background: transparent;
-  color: #ff1744;
+  color: var(--color-op-death, #ff1744);
   font-size: 14px;
   line-height: 1;
 }
@@ -635,8 +658,8 @@ select:hover {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #ffd166;
-  color: #111820;
+  background: var(--color-cluster-badge, #ffd166);
+  color: var(--color-cluster-ink, #111820);
   font-size: 10px;
 }
 
@@ -664,6 +687,9 @@ select:hover {
   margin-inline: auto;
 }
 
+/* ==========================================================================
+   Sidebar: live coverage stats and counter drawer
+   ========================================================================== */
 .sidebar {
   display: grid;
   gap: var(--space-4);
@@ -826,6 +852,9 @@ select:hover {
   resize: vertical;
 }
 
+/* ==========================================================================
+   Footer
+   ========================================================================== */
 .app-footer {
   max-width: 1600px;
   margin-inline: auto;
@@ -837,6 +866,9 @@ select:hover {
   border-top: 1px solid var(--border-subtle);
 }
 
+/* ==========================================================================
+   Responsive layout: 1180px, 860px, 420px and reduced motion
+   ========================================================================== */
 @media (max-width: 1180px) {
   .app-shell {
     grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);

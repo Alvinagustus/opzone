@@ -3,16 +3,21 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  chooseDefaultMapSide,
+  chooseDefaultLanding,
   decodeBundleWithReport,
   KILL_FIELDS,
   DEATH_FIELDS,
   orderTeams,
+  READABLE_SLICE_MAX_KILLS,
+  READABLE_SLICE_MIN_KILLS,
 } from '../src/data/bundle';
 import { filterDeaths, filterKills } from '../src/data/filters';
 import { computeBlockStats } from '../src/data/stats';
 import { optimizeSmokes } from '../src/data/solver';
-import type { KillRecord, MapMeta, MapsFile, OpBundle, PlacedUtility, RawBundle } from '../src/types';
+import { findOptimalSmokes, gameToMinimap } from '../src/geometry';
+import { findOptimalSmokesReference } from '../src/geometry-solver';
+import type { KillRecord, MapMeta, MapsFile, OpBundle, Point, RawBundle } from '../src/types';
+import { makeSmoke, makeWall } from './fixtures/records';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..');
@@ -28,19 +33,8 @@ const decoded = decodeBundleWithReport(rawBundle);
 const bundle: OpBundle = decoded.bundle;
 const maps = new Map<string, MapMeta>(mapsFile.maps.map((item) => [item.key, item]));
 
-function smoke(x: number, y: number, radius: number): PlacedUtility {
-  return {
-    id: 1,
-    typeId: 'omen-dark-cover',
-    kind: 'circle',
-    x,
-    y,
-    radius,
-    ax: x,
-    ay: y,
-    bx: x,
-    by: y,
-  };
+function smoke(x: number, y: number, radius: number) {
+  return makeSmoke(x, y, radius);
 }
 
 describe('saved bundle decoding', () => {
@@ -64,16 +58,14 @@ describe('saved bundle decoding', () => {
   it('keeps every point inside [0, 1] after calibration', () => {
     for (const kill of bundle.kills) {
       const map = maps.get(kill.map) as MapMeta;
-      for (const [x, y] of [
-        [kill.op_x, kill.op_y],
-        [kill.vic_x, kill.vic_y],
+      for (const point of [
+        gameToMinimap(kill.op_x, kill.op_y, map),
+        gameToMinimap(kill.vic_x, kill.vic_y, map),
       ]) {
-        const u = y * map.x_multiplier + map.x_scalar_to_add;
-        const v = x * map.y_multiplier + map.y_scalar_to_add;
-        expect(u).toBeGreaterThanOrEqual(0);
-        expect(u).toBeLessThanOrEqual(1);
-        expect(v).toBeGreaterThanOrEqual(0);
-        expect(v).toBeLessThanOrEqual(1);
+        expect(point.u).toBeGreaterThanOrEqual(0);
+        expect(point.u).toBeLessThanOrEqual(1);
+        expect(point.v).toBeGreaterThanOrEqual(0);
+        expect(point.v).toBeLessThanOrEqual(1);
       }
     }
   });
@@ -96,10 +88,97 @@ describe('saved bundle decoding', () => {
     expect(report.bundle.kills.length).toBe(bundle.kills.length);
   });
 
-  it('picks the densest real map and side as default', () => {
-    const defaults = chooseDefaultMapSide(mapsFile.maps, bundle.kills);
-    expect(maps.has(defaults.map)).toBe(true);
-    expect(['attack', 'defense']).toContain(defaults.side);
+  it('rejects malformed meta instead of coercing it', () => {
+    const missingMeta: Partial<RawBundle> = JSON.parse(JSON.stringify(rawBundle)) as RawBundle;
+    delete missingMeta.meta;
+    expect(() => decodeBundleWithReport(missingMeta as RawBundle)).toThrow('Bundle meta is missing.');
+
+    const badGeneratedAt = JSON.parse(JSON.stringify(rawBundle)) as RawBundle;
+    (badGeneratedAt.meta as { generated_at: unknown }).generated_at = 20261224;
+    expect(() => decodeBundleWithReport(badGeneratedAt)).toThrow(
+      'Bundle meta.generated_at must be a non-empty string.',
+    );
+
+    const badTimestamp = JSON.parse(JSON.stringify(rawBundle)) as RawBundle;
+    badTimestamp.meta.generated_at = '2026-12-23T15:02:20';
+    expect(() => decodeBundleWithReport(badTimestamp)).toThrow(
+      /ISO UTC timestamp ending in Z/,
+    );
+
+    const negativeCount = JSON.parse(JSON.stringify(rawBundle)) as RawBundle;
+    negativeCount.meta.series_count = -1;
+    expect(() => decodeBundleWithReport(negativeCount)).toThrow(
+      'Bundle meta.series_count must be a non-negative integer.',
+    );
+
+    const nonIntegerCount = JSON.parse(JSON.stringify(rawBundle)) as RawBundle;
+    (nonIntegerCount.meta as { op_kills_count: unknown }).op_kills_count = 1.5;
+    expect(() => decodeBundleWithReport(nonIntegerCount)).toThrow(
+      'Bundle meta.op_kills_count must be a non-negative integer.',
+    );
+
+    const stringCount = JSON.parse(JSON.stringify(rawBundle)) as RawBundle;
+    (stringCount.meta as { games_count: unknown }).games_count = '12';
+    expect(() => decodeBundleWithReport(stringCount)).toThrow(
+      'Bundle meta.games_count must be a non-negative integer.',
+    );
+  });
+
+  it('skips kills and deaths with non-integer or non-finite coordinates', () => {
+    const broken = JSON.parse(JSON.stringify(rawBundle)) as RawBundle;
+    const killRow = [...broken.kills[0]];
+    const opXIndex = broken.field_order.kills.indexOf('op_x');
+    const fractionRow = [...killRow];
+    fractionRow[opXIndex] = 123.5;
+    const stringRow = [...killRow];
+    stringRow[opXIndex] = '123';
+    const nanRow = [...killRow];
+    nanRow[opXIndex] = null;
+    broken.kills.push(fractionRow, stringRow, nanRow);
+    const deathRow = [...broken.deaths[0]];
+    const xIndex = broken.field_order.deaths.indexOf('x');
+    const fractionDeath = [...deathRow];
+    fractionDeath[xIndex] = 10.25;
+    const nullDeath = [...deathRow];
+    nullDeath[xIndex] = null;
+    broken.deaths.push(fractionDeath, nullDeath);
+    const report = decodeBundleWithReport(broken);
+    expect(report.skippedKills).toBe(3);
+    expect(report.skippedDeaths).toBe(2);
+    expect(report.bundle.kills.length).toBe(bundle.kills.length);
+    expect(report.bundle.deaths.length).toBe(bundle.deaths.length);
+    for (const kill of report.bundle.kills) {
+      expect(Number.isInteger(kill.op_x)).toBe(true);
+      expect(Number.isInteger(kill.op_y)).toBe(true);
+      expect(Number.isInteger(kill.vic_x)).toBe(true);
+      expect(Number.isInteger(kill.vic_y)).toBe(true);
+    }
+  });
+
+  it('lands on Cloud9 pearl defense with a readable 17 sightline slice', () => {
+    const landing = chooseDefaultLanding(bundle.teams, mapsFile.maps, bundle.kills);
+    expect(landing).toEqual({ team: '79', map: 'pearl', side: 'defense', count: 17 });
+    expect(landing.count).toBeGreaterThanOrEqual(READABLE_SLICE_MIN_KILLS);
+    expect(landing.count).toBeLessThanOrEqual(READABLE_SLICE_MAX_KILLS);
+    expect(maps.has(landing.map)).toBe(true);
+    expect(bundle.teams.some((team) => team.id === landing.team)).toBe(true);
+  });
+
+  it('the landing filter returns a non-empty readable slice, not 1,342 lines', () => {
+    const landing = chooseDefaultLanding(bundle.teams, mapsFile.maps, bundle.kills);
+    const filters = {
+      team: landing.team,
+      map: landing.map,
+      side: landing.side,
+      player: 'all',
+      phase: 'all' as const,
+    };
+    const kills = filterKills(bundle.kills, filters);
+    expect(kills.length).toBeGreaterThan(0);
+    expect(kills).toHaveLength(landing.count);
+    expect(kills).toHaveLength(17);
+    expect(kills.length).toBeLessThan(READABLE_SLICE_MAX_KILLS + 1);
+    expect(kills.length).not.toBe(1342);
   });
 });
 
@@ -264,7 +343,7 @@ describe('parity with pipeline/geometry.py on the committed bundle', () => {
     expect(two.deniedPercent).toBeCloseTo((347 / 1342) * 100, 10);
   });
 
-    it('wall blocked counts match the Python reference', () => {
+  it('wall blocked counts match the Python reference', () => {
     const haven = filterKills(bundle.kills, {
       team: 'all',
       map: 'haven',
@@ -272,18 +351,8 @@ describe('parity with pipeline/geometry.py on the committed bundle', () => {
       player: 'all',
       phase: 'all',
     });
-    const wall = (ax: number, ay: number, bx: number, by: number): PlacedUtility => ({
-      id: 2,
-      typeId: 'viper-toxic-screen',
-      kind: 'wall',
-      x: (ax + bx) / 2,
-      y: (ay + by) / 2,
-      radius: 0,
-      ax,
-      ay,
-      bx,
-      by,
-    });
+    const wall = (ax: number, ay: number, bx: number, by: number) =>
+      makeWall(ax, ay, bx, by, { id: 2 });
     expect(computeBlockStats(haven, [wall(0, -7900, 4000, -7900)]).blockedKills).toBe(230);
     expect(computeBlockStats(haven, [wall(0, -5000, 4000, -5000)]).blockedKills).toBe(64);
     expect(computeBlockStats(haven, [wall(-2000, -9000, 2000, -6000)]).blockedKills).toBe(169);
@@ -295,5 +364,119 @@ describe('parity with pipeline/geometry.py on the committed bundle', () => {
       phase: 'all',
     });
     expect(computeBlockStats(pearl, [wall(0, -4900, 8000, -4900)]).blockedKills).toBe(5);
+  });
+});
+
+describe('Auto-Solver parity matrix against the Python reference', () => {
+  interface FixtureCase {
+    slice: string;
+    sightlines: number;
+    radius: number;
+    k: number;
+    grid?: number;
+    chosen: Point[];
+  }
+
+  interface SliceSpec {
+    team: string;
+    map: string;
+    side: 'attack' | 'defense';
+    phase: 'all' | 'early' | 'mid' | 'late';
+  }
+
+  const SLICES: Record<string, SliceSpec> = {
+    'all-haven-defense': { team: 'all', map: 'haven', side: 'defense', phase: 'all' },
+    'all-ascent-defense': { team: 'all', map: 'ascent', side: 'defense', phase: 'all' },
+    'all-split-defense': { team: 'all', map: 'split', side: 'defense', phase: 'all' },
+    'all-icebox-defense': { team: 'all', map: 'icebox', side: 'defense', phase: 'all' },
+    'all-split-attack': { team: 'all', map: 'split', side: 'attack', phase: 'all' },
+    'c9-pearl-defense': { team: '79', map: 'pearl', side: 'defense', phase: 'all' },
+    'c9gc-haven-defense': { team: '3429', map: 'haven', side: 'defense', phase: 'all' },
+    'c9-haven-defense-early': { team: '79', map: 'haven', side: 'defense', phase: 'early' },
+  };
+
+  const fixturePath = path.join(here, 'fixtures', 'python-solver-matrix.json');
+  const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf-8')) as { cases: FixtureCase[] };
+
+  it('matches every Python reference case, including custom grids', () => {
+    expect(fixture.cases.length).toBe(56);
+    for (const item of fixture.cases) {
+      const spec = SLICES[item.slice];
+      expect(spec).toBeDefined();
+      const kills = filterKills(bundle.kills, {
+        team: spec.team,
+        map: spec.map,
+        side: spec.side,
+        player: 'all',
+        phase: spec.phase,
+      });
+      expect(kills).toHaveLength(item.sightlines);
+      const segments = kills.map((kill) => [
+        { x: kill.op_x, y: kill.op_y },
+        { x: kill.vic_x, y: kill.vic_y },
+      ] as [{ x: number; y: number }, { x: number; y: number }]);
+      const grid = item.grid ?? 100;
+      const result = findOptimalSmokes(segments, item.radius, item.k, grid);
+      expect(result, `${item.slice} r=${item.radius} k=${item.k} grid=${grid}`).toEqual(
+        item.chosen,
+      );
+      if (item.grid === undefined) {
+        expect(optimizeSmokes(kills, item.radius, item.k as 1 | 2)).toEqual(item.chosen);
+      }
+    }
+  });
+
+  it('matches the reference loop on every real slice, radius and k', () => {
+    const slices = Object.entries(SLICES).map(([name, spec]) => ({
+      name,
+      kills: filterKills(bundle.kills, {
+        team: spec.team,
+        map: spec.map,
+        side: spec.side,
+        player: 'all',
+        phase: spec.phase,
+      }),
+    }));
+    let cases = 0;
+    for (const slice of slices) {
+      const segments = slice.kills.map((kill) => [
+        { x: kill.op_x, y: kill.op_y },
+        { x: kill.vic_x, y: kill.vic_y },
+      ] as [{ x: number; y: number }, { x: number; y: number }]);
+      for (const radius of [410, 450, 475]) {
+        for (const k of [1, 2]) {
+          expect(findOptimalSmokes(segments, radius, k)).toEqual(
+            findOptimalSmokesReference(segments, radius, k),
+          );
+          cases++;
+        }
+      }
+    }
+    expect(cases).toBe(48);
+  });
+
+  it('keeps the fast path exact against the reference loop for custom grids on a real slice', () => {
+    const kills = filterKills(bundle.kills, {
+      team: 'all',
+      map: 'haven',
+      side: 'defense',
+      player: 'all',
+      phase: 'all',
+    });
+    expect(kills).toHaveLength(1342);
+    const prefix = kills.slice(0, 400).map((kill) => [
+      { x: kill.op_x, y: kill.op_y },
+      { x: kill.vic_x, y: kill.vic_y },
+    ] as [{ x: number; y: number }, { x: number; y: number }]);
+    for (const grid of [25, 50, 100]) {
+      for (const radius of [410, 450, 475]) {
+        for (const k of [1, 2]) {
+          expect(
+            findOptimalSmokes(prefix, radius, k, grid),
+            `grid=${grid} r=${radius} k=${k}`,
+          ).toEqual(findOptimalSmokesReference(prefix, radius, k, grid));
+        }
+      }
+    }
   });
 });

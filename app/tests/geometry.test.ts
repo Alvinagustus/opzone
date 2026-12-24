@@ -15,32 +15,11 @@ import {
   segmentIntersectsSegment,
   snapToGrid,
 } from '../src/geometry';
-import type { KillRecord, MapMeta } from '../src/types';
+import { findOptimalSmokesReference } from '../src/geometry-solver';
+import type { MapMeta, Point } from '../src/types';
+import { makeKill, makeMapMeta, SPLIT_TRANSFORM } from './fixtures/records';
 
-const SPLIT_TRANSFORM = {
-  x_multiplier: 7.8e-05,
-  y_multiplier: -7.8e-05,
-  x_scalar_to_add: 0.842188,
-  y_scalar_to_add: 0.697578,
-};
-
-function kill(overrides: Partial<KillRecord>): KillRecord {
-  return {
-    series_id: '1',
-    round_id: 'round-1',
-    clock_s: 10,
-    map: 'split',
-    side: 'defense',
-    team_id: 't1',
-    player: 'Alpha',
-    agent: 'jett',
-    op_x: 0,
-    op_y: 0,
-    vic_x: 1000,
-    vic_y: 0,
-    ...overrides,
-  };
-}
+const kill = makeKill;
 
 describe('coordinate transform', () => {
   it('matches the pipeline reference case', () => {
@@ -216,17 +195,138 @@ describe('Auto-Solver', () => {
   });
 });
 
+describe('Auto-Solver exact parity against the reference loop', () => {
+  function lcg(seed: number): () => number {
+    let state = seed;
+    return () => {
+      state = (state * 1103515245 + 12345) & 0x7fffffff;
+      return state / 0x7fffffff;
+    };
+  }
+
+  function randomSegments(rand: () => number, count: number): [{ x: number; y: number }, { x: number; y: number }][] {
+    const out: [{ x: number; y: number }, { x: number; y: number }][] = [];
+    for (let i = 0; i < count; i++) {
+      const ax = Math.round((rand() - 0.5) * 8000);
+      const ay = Math.round((rand() - 0.5) * 8000);
+      let bx = Math.round((rand() - 0.5) * 8000);
+      let by = Math.round((rand() - 0.5) * 8000);
+      if (rand() < 0.1) {
+        bx = ax;
+        by = ay;
+      }
+      out.push([{ x: ax, y: ay }, { x: bx, y: by }]);
+    }
+    return out;
+  }
+
+  it('matches the reference on a deterministic random matrix', () => {
+    const rand = lcg(20261224);
+    const radii = [0, 5, 100, 410, 475, 1234.5];
+    const grids = [100, 50, 25];
+    let cases = 0;
+    for (let trial = 0; trial < 120; trial++) {
+      const segs = randomSegments(rand, 1 + Math.floor(rand() * 40));
+      const radius = radii[Math.floor(rand() * radii.length)];
+      const k = 1 + Math.floor(rand() * 3);
+      const grid = grids[Math.floor(rand() * grids.length)];
+      expect(findOptimalSmokes(segs, radius, k, grid)).toEqual(
+        findOptimalSmokesReference(segs, radius, k, grid),
+      );
+      cases++;
+    }
+    expect(cases).toBe(120);
+  });
+
+  it('matches the reference on edge geometry', () => {
+    const pointSegments: [Point, Point][] = [
+      [{ x: 10, y: 10 }, { x: 10, y: 10 }],
+      [{ x: 5000, y: 5000 }, { x: 5000, y: 5000 }],
+    ];
+    expect(findOptimalSmokes(pointSegments, 5, 1)).toEqual(
+      findOptimalSmokesReference(pointSegments, 5, 1),
+    );
+    expect(findOptimalSmokes(pointSegments, 5, 1)).toEqual([{ x: 5000, y: 5000 }]);
+
+    const horizontal: [Point, Point][] = [
+      [{ x: 0, y: 0 }, { x: 2000, y: 0 }],
+      [{ x: 0, y: 100 }, { x: 2000, y: 100 }],
+    ];
+    const vertical: [Point, Point][] = [
+      [{ x: 0, y: 0 }, { x: 0, y: 2000 }],
+      [{ x: 100, y: 0 }, { x: 100, y: 2000 }],
+    ];
+    for (const radius of [0, 50, 410, 475]) {
+      for (const k of [1, 2]) {
+        expect(findOptimalSmokes(horizontal, radius, k)).toEqual(
+          findOptimalSmokesReference(horizontal, radius, k),
+        );
+        expect(findOptimalSmokes(vertical, radius, k)).toEqual(
+          findOptimalSmokesReference(vertical, radius, k),
+        );
+      }
+    }
+
+    const fractional: [Point, Point][] = [
+      [{ x: 0.25, y: 0.25 }, { x: 1000.75, y: 0.25 }],
+      [{ x: 50.5, y: 0.5 }, { x: 50.5, y: 1000.5 }],
+    ];
+    for (const grid of [0, 1, 25, 100]) {
+      expect(findOptimalSmokes(fractional, 410, 2, grid)).toEqual(
+        findOptimalSmokesReference(fractional, 410, 2, grid),
+      );
+    }
+  });
+
+  it('snaps ties half to even exactly like the reference', () => {
+    const tieSegments: [{ x: number; y: number }, { x: number; y: number }][] = [
+      [{ x: 0, y: 0 }, { x: 100, y: 0 }],
+      [{ x: 0, y: 100 }, { x: 100, y: 100 }],
+    ];
+    // Candidate points sit at 25, 50, 75 on both rows; ties must pick the
+    // lexicographically smallest snapped point.
+    const fast: Point[] = findOptimalSmokes(tieSegments, 410, 1);
+    const reference: Point[] = findOptimalSmokesReference(tieSegments, 410, 1);
+    expect(fast).toEqual(reference);
+    expect(fast).toEqual([{ x: 0, y: 0 }]);
+    expect(Object.is(fast[0].x, -0)).toBe(false);
+    expect(Object.is(fast[0].y, -0)).toBe(false);
+  });
+
+  it('falls back to the reference for non-lattice inputs', () => {
+    const segs: [Point, Point][] = [
+      [{ x: 0, y: 0 }, { x: 1000, y: 500 }],
+      [{ x: 0, y: 100 }, { x: 1000, y: 600 }],
+    ];
+    for (const grid of [0, -100]) {
+      expect(findOptimalSmokes(segs, 410, 2, grid)).toEqual(
+        findOptimalSmokesReference(segs, 410, 2, grid),
+      );
+    }
+    const nonFinite: [Point, Point][] = [[{ x: Number.NaN, y: 0 }, { x: 1000, y: 0 }]];
+    expect(findOptimalSmokes(nonFinite, 410, 1)).toEqual(
+      findOptimalSmokesReference(nonFinite, 410, 1),
+    );
+  });
+
+  it('returns the same pick as the reference when nothing can be covered', () => {
+    const segs: [Point, Point][] = [[{ x: 10, y: 10 }, { x: 10, y: 10 }]];
+    expect(findOptimalSmokes(segs, 1, 2)).toEqual([]);
+    expect(findOptimalSmokesReference(segs, 1, 2)).toEqual([]);
+  });
+});
+
 describe('callout lookup', () => {
-  const mapMeta = {
+  const mapMeta: MapMeta = makeMapMeta({
     callouts: [
       { name: 'Mid', region: 'A', x: 0, y: 0, u: 0.5, v: 0.5 },
       { name: 'Garden', region: 'B', x: 0, y: 0, u: 0.2, v: 0.8 },
     ],
-  } as unknown as MapMeta;
+  });
 
   it('finds the nearest callout', () => {
-    const nearest = nearestCalloutForGame(mapMeta, 0, 0);
-    expect(nearest?.callout.name).toBeTruthy();
+    expect(nearestCalloutForGame(mapMeta, 0, 0)?.callout.name).toBe('Mid');
+    expect(nearestCalloutForGame(mapMeta, -1313, -8233)?.callout.name).toBe('Garden');
   });
 
   it('labels region in parentheses', () => {

@@ -57,12 +57,10 @@ export function computeBlockStats(
     }
   }
   const activeKills = kills.length;
-  const rawPercent = activeKills === 0 ? 0 : (blockedKills / activeKills) * 100;
-  const deniedPercent = Number.isFinite(rawPercent) ? rawPercent : 0;
   return {
     activeKills,
     blockedKills,
-    deniedPercent,
+    deniedPercent: activeKills === 0 ? 0 : (blockedKills / activeKills) * 100,
     blocked,
     perUtility,
     utilityCount: utilities.length,

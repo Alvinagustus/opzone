@@ -1,4 +1,5 @@
 import type { DeathRecord, Filters, KillRecord, PhaseBucket, Side, TeamFilter } from '../types';
+import { playerLabel, sideLabel } from '../format';
 export const PHASE_LABELS: Record<PhaseBucket, string> = {
   all: 'All phases',
   early: '0 to 20 s',
@@ -15,8 +16,8 @@ export const PHASE_BOUNDS: Record<PhaseBucket, string> = {
 
 export const PHASE_ORDER: readonly PhaseBucket[] = ['all', 'early', 'mid', 'late'];
 
-export const ROUND_PHASE_EARLY_CUTOFF = 20;
-export const ROUND_PHASE_MID_CUTOFF = 45;
+const ROUND_PHASE_EARLY_CUTOFF = 20;
+const ROUND_PHASE_MID_CUTOFF = 45;
 
 export function phaseOf(clockS: number): Exclude<PhaseBucket, 'all'> {
   if (clockS < ROUND_PHASE_EARLY_CUTOFF) {
@@ -40,7 +41,7 @@ interface FilterableRecord {
   clock_s: number;
 }
 
-export function matchesFilters(record: FilterableRecord, filters: Filters): boolean {
+function matchesFilters(record: FilterableRecord, filters: Filters): boolean {
   if (filters.team !== 'all' && record.team_id !== filters.team) {
     return false;
   }
@@ -86,12 +87,11 @@ export function playerOptions(
 }
 
 export function filtersSummary(filters: Filters, teamLabel: string, mapLabel: string): string {
-  const player = filters.player === 'all' ? 'All players' : filters.player;
   return [
     teamLabel,
     mapLabel,
-    filters.side === 'attack' ? 'Attack' : 'Defense',
-    player,
+    sideLabel(filters.side),
+    playerLabel(filters.player),
     PHASE_LABELS[filters.phase],
   ].join(' | ');
 }

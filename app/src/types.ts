@@ -115,30 +115,46 @@ export interface OpBundle {
   deaths: DeathRecord[];
 }
 
-export type UtilityKind = 'circle' | 'wall';
-
-export interface UtilityType {
+interface UtilityTypeBase {
   id: string;
   label: string;
   agent: string;
   ability: string;
-  kind: UtilityKind;
-  radius: number | null;
   color: string;
 }
 
-export interface PlacedUtility {
+export interface CircleUtilityType extends UtilityTypeBase {
+  kind: 'circle';
+  radius: number;
+}
+
+export interface WallUtilityType extends UtilityTypeBase {
+  kind: 'wall';
+  radius: null;
+}
+
+export type UtilityType = CircleUtilityType | WallUtilityType;
+
+export interface CircleUtility {
   id: number;
   typeId: string;
-  kind: UtilityKind;
+  kind: 'circle';
   x: number;
   y: number;
   radius: number;
+}
+
+export interface WallUtility {
+  id: number;
+  typeId: string;
+  kind: 'wall';
   ax: number;
   ay: number;
   bx: number;
   by: number;
 }
+
+export type PlacedUtility = CircleUtility | WallUtility;
 
 export type UtilityHandle = 'center' | 'a' | 'b';
 
@@ -155,8 +171,6 @@ export interface KillCluster {
   player: string;
   teamId: string;
   side: Side;
-  gridX: number;
-  gridY: number;
   x: number;
   y: number;
   count: number;
@@ -174,7 +188,6 @@ export interface CounterTarget {
   source: 'death' | 'cluster';
   player: string;
   teamId: string;
-  clusterKey?: string;
   x: number;
   y: number;
 }

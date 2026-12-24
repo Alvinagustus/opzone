@@ -4,6 +4,7 @@ import { formatPercent } from '../data/stats';
 import { formatCount, formatPoint } from '../format';
 import { utilityLabel, utilityTypeById, wallLength } from '../data/utilities';
 import { MAX_UTILITIES } from '../constants';
+import { requireElement } from '../dom';
 import type { PointerInfo } from '../canvas/tactical-map';
 
 export class StatsPanel {
@@ -19,21 +20,33 @@ export class StatsPanel {
   private readonly pointer: HTMLElement;
   private readonly solverResult: HTMLElement;
   private readonly statsEmpty: HTMLElement;
+  private readonly utilityList: HTMLOListElement;
+  private readonly utilityEmpty: HTMLElement;
+  private readonly utilityCount: HTMLElement;
+  private readonly deleteButton: HTMLButtonElement;
+  private readonly clearButton: HTMLButtonElement;
   private lastAnnounced = '';
 
   constructor() {
-    this.denied = document.getElementById('stat-denied') as HTMLElement;
-    this.prevented = document.getElementById('stat-prevented') as HTMLElement;
-    this.active = document.getElementById('stat-active') as HTMLElement;
-    this.blocked = document.getElementById('stat-blocked') as HTMLElement;
-    this.deaths = document.getElementById('stat-deaths') as HTMLElement;
-    this.utilities = document.getElementById('stat-utilities') as HTMLElement;
-    this.live = document.getElementById('stats-live') as HTMLElement;
-    this.mapStatus = document.getElementById('map-status') as HTMLElement;
-    this.mapNotice = document.getElementById('map-notice') as HTMLElement;
-    this.pointer = document.getElementById('pointer-readout') as HTMLElement;
-    this.solverResult = document.getElementById('solver-result') as HTMLElement;
-    this.statsEmpty = document.getElementById('stats-empty') as HTMLElement;
+    this.denied = requireElement<HTMLElement>('stat-denied');
+    this.prevented = requireElement<HTMLElement>('stat-prevented');
+    this.active = requireElement<HTMLElement>('stat-active');
+    this.blocked = requireElement<HTMLElement>('stat-blocked');
+    this.deaths = requireElement<HTMLElement>('stat-deaths');
+    this.utilities = requireElement<HTMLElement>('stat-utilities');
+    this.live = requireElement<HTMLElement>('stats-live');
+    this.mapStatus = requireElement<HTMLElement>('map-status');
+    this.mapNotice = requireElement<HTMLElement>('map-notice');
+    this.pointer = requireElement<HTMLElement>('pointer-readout');
+    this.solverResult = requireElement<HTMLElement>('solver-result');
+    this.statsEmpty = requireElement<HTMLElement>('stats-empty');
+    this.utilityList = requireElement<HTMLOListElement>('utility-list');
+    this.utilityEmpty = requireElement<HTMLElement>('utility-empty');
+    this.utilityCount = requireElement<HTMLElement>('utility-count');
+    this.deleteButton = requireElement<HTMLButtonElement>('delete-selected');
+    this.clearButton = requireElement<HTMLButtonElement>('clear-utilities');
+    this.utilities.textContent = `0 / ${MAX_UTILITIES}`;
+    this.utilityCount.textContent = `0 / ${MAX_UTILITIES}`;
   }
 
   render(stats: BlockStats, deathsCount: number, announce: boolean): void {
@@ -89,17 +102,12 @@ export class StatsPanel {
     this.solverResult.textContent = text;
   }
 
-  renderUtilityList(utilities: readonly PlacedUtility[], selectedId: number | null): HTMLOListElement {
-    const list = document.getElementById('utility-list') as HTMLOListElement;
-    const empty = document.getElementById('utility-empty') as HTMLElement;
-    const count = document.getElementById('utility-count') as HTMLElement;
-    const deleteButton = document.getElementById('delete-selected') as HTMLButtonElement;
-    const clearButton = document.getElementById('clear-utilities') as HTMLButtonElement;
-    count.textContent = `${utilities.length} / ${MAX_UTILITIES}`;
-    empty.hidden = utilities.length > 0;
-    deleteButton.disabled = selectedId === null;
-    clearButton.disabled = utilities.length === 0;
-    list.replaceChildren();
+  renderUtilityList(utilities: readonly PlacedUtility[], selectedId: number | null): void {
+    this.utilityCount.textContent = `${utilities.length} / ${MAX_UTILITIES}`;
+    this.utilityEmpty.hidden = utilities.length > 0;
+    this.deleteButton.disabled = selectedId === null;
+    this.clearButton.disabled = utilities.length === 0;
+    this.utilityList.replaceChildren();
     utilities.forEach((utility, index) => {
       const type = utilityTypeById(utility.typeId);
       const item = document.createElement('li');
@@ -133,7 +141,7 @@ export class StatsPanel {
       selectButton.setAttribute('aria-label', `Select utility ${index + 1}, ${utilityLabel(type)}`);
       selectButton.addEventListener('click', () => {
         const event = new CustomEvent('utility-select', { detail: utility.id, bubbles: true });
-        list.dispatchEvent(event);
+        this.utilityList.dispatchEvent(event);
       });
 
       const removeButton = document.createElement('button');
@@ -143,13 +151,12 @@ export class StatsPanel {
       removeButton.setAttribute('aria-label', `Delete utility ${index + 1}, ${utilityLabel(type)}`);
       removeButton.addEventListener('click', () => {
         const event = new CustomEvent('utility-delete', { detail: utility.id, bubbles: true });
-        list.dispatchEvent(event);
+        this.utilityList.dispatchEvent(event);
       });
 
       actions.append(selectButton, removeButton);
       item.append(text, actions);
-      list.appendChild(item);
+      this.utilityList.appendChild(item);
     });
-    return list;
   }
 }

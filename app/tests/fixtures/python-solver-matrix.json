@@ -1,0 +1,796 @@
+{
+  "cases": [
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 410,
+      "k": 1,
+      "chosen": [
+        {
+          "x": -2600.0,
+          "y": -7800.0
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 410,
+      "k": 2,
+      "chosen": [
+        {
+          "x": -2600.0,
+          "y": -7800.0
+        },
+        {
+          "x": 3600.0,
+          "y": -6200.0
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 450,
+      "k": 1,
+      "chosen": [
+        {
+          "x": -2700.0,
+          "y": -8900.0
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 450,
+      "k": 2,
+      "chosen": [
+        {
+          "x": -2700.0,
+          "y": -8900.0
+        },
+        {
+          "x": 3700.0,
+          "y": -6500.0
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 475,
+      "k": 1,
+      "chosen": [
+        {
+          "x": -2700.0,
+          "y": -8900.0
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 475,
+      "k": 2,
+      "chosen": [
+        {
+          "x": -2700.0,
+          "y": -8900.0
+        },
+        {
+          "x": 3800.0,
+          "y": -6500.0
+        }
+      ]
+    },
+    {
+      "slice": "all-ascent-defense",
+      "sightlines": 841,
+      "radius": 410,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 6000.0,
+          "y": -7600.0
+        }
+      ]
+    },
+    {
+      "slice": "all-ascent-defense",
+      "sightlines": 841,
+      "radius": 410,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 6000.0,
+          "y": -7600.0
+        },
+        {
+          "x": -1300.0,
+          "y": -6500.0
+        }
+      ]
+    },
+    {
+      "slice": "all-ascent-defense",
+      "sightlines": 841,
+      "radius": 450,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 6000.0,
+          "y": -7600.0
+        }
+      ]
+    },
+    {
+      "slice": "all-ascent-defense",
+      "sightlines": 841,
+      "radius": 450,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 6000.0,
+          "y": -7600.0
+        },
+        {
+          "x": -1400.0,
+          "y": -6600.0
+        }
+      ]
+    },
+    {
+      "slice": "all-ascent-defense",
+      "sightlines": 841,
+      "radius": 475,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 6200.0,
+          "y": -7300.0
+        }
+      ]
+    },
+    {
+      "slice": "all-ascent-defense",
+      "sightlines": 841,
+      "radius": 475,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 6200.0,
+          "y": -7300.0
+        },
+        {
+          "x": -1400.0,
+          "y": -6600.0
+        }
+      ]
+    },
+    {
+      "slice": "all-split-defense",
+      "sightlines": 767,
+      "radius": 410,
+      "k": 1,
+      "chosen": [
+        {
+          "x": -2800.0,
+          "y": -4900.0
+        }
+      ]
+    },
+    {
+      "slice": "all-split-defense",
+      "sightlines": 767,
+      "radius": 410,
+      "k": 2,
+      "chosen": [
+        {
+          "x": -2800.0,
+          "y": -4900.0
+        },
+        {
+          "x": 6100.0,
+          "y": -4400.0
+        }
+      ]
+    },
+    {
+      "slice": "all-split-defense",
+      "sightlines": 767,
+      "radius": 450,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 6100.0,
+          "y": -4500.0
+        }
+      ]
+    },
+    {
+      "slice": "all-split-defense",
+      "sightlines": 767,
+      "radius": 450,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 6100.0,
+          "y": -4500.0
+        },
+        {
+          "x": -2700.0,
+          "y": -4900.0
+        }
+      ]
+    },
+    {
+      "slice": "all-split-defense",
+      "sightlines": 767,
+      "radius": 475,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 6200.0,
+          "y": -4500.0
+        }
+      ]
+    },
+    {
+      "slice": "all-split-defense",
+      "sightlines": 767,
+      "radius": 475,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 6200.0,
+          "y": -4500.0
+        },
+        {
+          "x": -2700.0,
+          "y": -4900.0
+        }
+      ]
+    },
+    {
+      "slice": "all-icebox-defense",
+      "sightlines": 457,
+      "radius": 410,
+      "k": 1,
+      "chosen": [
+        {
+          "x": -7400.0,
+          "y": 3200.0
+        }
+      ]
+    },
+    {
+      "slice": "all-icebox-defense",
+      "sightlines": 457,
+      "radius": 410,
+      "k": 2,
+      "chosen": [
+        {
+          "x": -7400.0,
+          "y": 3200.0
+        },
+        {
+          "x": 2000.0,
+          "y": 2300.0
+        }
+      ]
+    },
+    {
+      "slice": "all-icebox-defense",
+      "sightlines": 457,
+      "radius": 450,
+      "k": 1,
+      "chosen": [
+        {
+          "x": -7400.0,
+          "y": 3000.0
+        }
+      ]
+    },
+    {
+      "slice": "all-icebox-defense",
+      "sightlines": 457,
+      "radius": 450,
+      "k": 2,
+      "chosen": [
+        {
+          "x": -7400.0,
+          "y": 3000.0
+        },
+        {
+          "x": 2000.0,
+          "y": 2300.0
+        }
+      ]
+    },
+    {
+      "slice": "all-icebox-defense",
+      "sightlines": 457,
+      "radius": 475,
+      "k": 1,
+      "chosen": [
+        {
+          "x": -7300.0,
+          "y": 3200.0
+        }
+      ]
+    },
+    {
+      "slice": "all-icebox-defense",
+      "sightlines": 457,
+      "radius": 475,
+      "k": 2,
+      "chosen": [
+        {
+          "x": -7300.0,
+          "y": 3200.0
+        },
+        {
+          "x": 2000.0,
+          "y": 1600.0
+        }
+      ]
+    },
+    {
+      "slice": "all-split-attack",
+      "sightlines": 186,
+      "radius": 410,
+      "k": 1,
+      "chosen": [
+        {
+          "x": -2600.0,
+          "y": -4800.0
+        }
+      ]
+    },
+    {
+      "slice": "all-split-attack",
+      "sightlines": 186,
+      "radius": 410,
+      "k": 2,
+      "chosen": [
+        {
+          "x": -2600.0,
+          "y": -4800.0
+        },
+        {
+          "x": 6300.0,
+          "y": -4500.0
+        }
+      ]
+    },
+    {
+      "slice": "all-split-attack",
+      "sightlines": 186,
+      "radius": 450,
+      "k": 1,
+      "chosen": [
+        {
+          "x": -2600.0,
+          "y": -4800.0
+        }
+      ]
+    },
+    {
+      "slice": "all-split-attack",
+      "sightlines": 186,
+      "radius": 450,
+      "k": 2,
+      "chosen": [
+        {
+          "x": -2600.0,
+          "y": -4800.0
+        },
+        {
+          "x": 6300.0,
+          "y": -4500.0
+        }
+      ]
+    },
+    {
+      "slice": "all-split-attack",
+      "sightlines": 186,
+      "radius": 475,
+      "k": 1,
+      "chosen": [
+        {
+          "x": -2600.0,
+          "y": -4800.0
+        }
+      ]
+    },
+    {
+      "slice": "all-split-attack",
+      "sightlines": 186,
+      "radius": 475,
+      "k": 2,
+      "chosen": [
+        {
+          "x": -2600.0,
+          "y": -4800.0
+        },
+        {
+          "x": 6300.0,
+          "y": -4500.0
+        }
+      ]
+    },
+    {
+      "slice": "c9-pearl-defense",
+      "sightlines": 17,
+      "radius": 410,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 3000.0,
+          "y": -4900.0
+        }
+      ]
+    },
+    {
+      "slice": "c9-pearl-defense",
+      "sightlines": 17,
+      "radius": 410,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 3000.0,
+          "y": -4900.0
+        },
+        {
+          "x": 7400.0,
+          "y": 4200.0
+        }
+      ]
+    },
+    {
+      "slice": "c9-pearl-defense",
+      "sightlines": 17,
+      "radius": 450,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 3000.0,
+          "y": -4900.0
+        }
+      ]
+    },
+    {
+      "slice": "c9-pearl-defense",
+      "sightlines": 17,
+      "radius": 450,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 3000.0,
+          "y": -4900.0
+        },
+        {
+          "x": 6900.0,
+          "y": 4000.0
+        }
+      ]
+    },
+    {
+      "slice": "c9-pearl-defense",
+      "sightlines": 17,
+      "radius": 475,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 3000.0,
+          "y": -4900.0
+        }
+      ]
+    },
+    {
+      "slice": "c9-pearl-defense",
+      "sightlines": 17,
+      "radius": 475,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 3000.0,
+          "y": -4900.0
+        },
+        {
+          "x": 7400.0,
+          "y": 4200.0
+        }
+      ]
+    },
+    {
+      "slice": "c9gc-haven-defense",
+      "sightlines": 11,
+      "radius": 410,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 6500.0,
+          "y": -9500.0
+        }
+      ]
+    },
+    {
+      "slice": "c9gc-haven-defense",
+      "sightlines": 11,
+      "radius": 410,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 6500.0,
+          "y": -9500.0
+        },
+        {
+          "x": -1000.0,
+          "y": -8200.0
+        }
+      ]
+    },
+    {
+      "slice": "c9gc-haven-defense",
+      "sightlines": 11,
+      "radius": 450,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 6100.0,
+          "y": -9800.0
+        }
+      ]
+    },
+    {
+      "slice": "c9gc-haven-defense",
+      "sightlines": 11,
+      "radius": 450,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 6100.0,
+          "y": -9800.0
+        },
+        {
+          "x": -1500.0,
+          "y": -8300.0
+        }
+      ]
+    },
+    {
+      "slice": "c9gc-haven-defense",
+      "sightlines": 11,
+      "radius": 475,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 6100.0,
+          "y": -9800.0
+        }
+      ]
+    },
+    {
+      "slice": "c9gc-haven-defense",
+      "sightlines": 11,
+      "radius": 475,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 6100.0,
+          "y": -9800.0
+        },
+        {
+          "x": -1500.0,
+          "y": -8300.0
+        }
+      ]
+    },
+    {
+      "slice": "c9-haven-defense-early",
+      "sightlines": 4,
+      "radius": 410,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 1600.0,
+          "y": -7300.0
+        }
+      ]
+    },
+    {
+      "slice": "c9-haven-defense-early",
+      "sightlines": 4,
+      "radius": 410,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 1600.0,
+          "y": -7300.0
+        },
+        {
+          "x": -2600.0,
+          "y": -9100.0
+        }
+      ]
+    },
+    {
+      "slice": "c9-haven-defense-early",
+      "sightlines": 4,
+      "radius": 450,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 1600.0,
+          "y": -7300.0
+        }
+      ]
+    },
+    {
+      "slice": "c9-haven-defense-early",
+      "sightlines": 4,
+      "radius": 450,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 1600.0,
+          "y": -7300.0
+        },
+        {
+          "x": -2600.0,
+          "y": -9100.0
+        }
+      ]
+    },
+    {
+      "slice": "c9-haven-defense-early",
+      "sightlines": 4,
+      "radius": 475,
+      "k": 1,
+      "chosen": [
+        {
+          "x": 1600.0,
+          "y": -7300.0
+        }
+      ]
+    },
+    {
+      "slice": "c9-haven-defense-early",
+      "sightlines": 4,
+      "radius": 475,
+      "k": 2,
+      "chosen": [
+        {
+          "x": 1600.0,
+          "y": -7300.0
+        },
+        {
+          "x": -2600.0,
+          "y": -9100.0
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 410,
+      "k": 1,
+      "grid": 50,
+      "chosen": [
+        {
+          "x": -2600,
+          "y": -7800
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 410,
+      "k": 2,
+      "grid": 50,
+      "chosen": [
+        {
+          "x": -2600,
+          "y": -7800
+        },
+        {
+          "x": 3650,
+          "y": -6400
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 450,
+      "k": 1,
+      "grid": 50,
+      "chosen": [
+        {
+          "x": -2750,
+          "y": -9000
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 450,
+      "k": 2,
+      "grid": 50,
+      "chosen": [
+        {
+          "x": -2750,
+          "y": -9000
+        },
+        {
+          "x": 3650,
+          "y": -6400
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 410,
+      "k": 1,
+      "grid": 25,
+      "chosen": [
+        {
+          "x": -2625,
+          "y": -7800
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 410,
+      "k": 2,
+      "grid": 25,
+      "chosen": [
+        {
+          "x": -2625,
+          "y": -7800
+        },
+        {
+          "x": 3650,
+          "y": -6225
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 450,
+      "k": 1,
+      "grid": 25,
+      "chosen": [
+        {
+          "x": -2750,
+          "y": -8900
+        }
+      ]
+    },
+    {
+      "slice": "all-haven-defense",
+      "sightlines": 1342,
+      "radius": 450,
+      "k": 2,
+      "grid": 25,
+      "chosen": [
+        {
+          "x": -2750,
+          "y": -8900
+        },
+        {
+          "x": 3625,
+          "y": -6375
+        }
+      ]
+    }
+  ]
+}

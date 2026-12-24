@@ -1,25 +1,10 @@
-import type {
-  DeathRecord,
-  Filters,
-  MapMeta,
-  PlacedUtility,
-} from '../types';
-import type { BlockStats } from '../data/stats';
-import { BRIEF_FILENAME, buildBriefMarkdown, copyText, downloadMarkdown } from '../data/brief';
-import { PHASE_LABELS } from '../data/filters';
-import { formatClock, sideLabel } from '../format';
-
-export interface DrawerState {
-  filters: Filters;
-  teamLabel: string;
-  teamId: string | null;
-  player: string | null;
-  mapMeta: MapMeta;
-  stats: BlockStats;
-  utilities: readonly PlacedUtility[];
-  deaths: readonly DeathRecord[];
-  subjectLabel: string;
-}
+import type { DeathRecord } from '../types';
+import type { DrawerState } from '../state';
+import { drawerSubjectLine } from '../state';
+import { BRIEF_FILENAME, buildBriefMarkdown } from '../data/brief';
+import { copyText, downloadMarkdown } from '../clipboard';
+import { requireElement } from '../dom';
+import { formatClock } from '../format';
 
 export class CounterDrawer {
   private readonly root: HTMLElement;
@@ -43,27 +28,23 @@ export class CounterDrawer {
     onDownload: () => void,
     onClose: () => void,
   ) {
-    this.root = document.getElementById('counter-drawer') as HTMLElement;
-    this.heading = document.getElementById('drawer-heading') as HTMLElement;
-    this.subject = document.getElementById('drawer-subject') as HTMLElement;
-    this.rounds = document.getElementById('drawer-rounds') as HTMLOListElement;
-    this.empty = document.getElementById('drawer-empty') as HTMLElement;
-    this.feedback = document.getElementById('drawer-feedback') as HTMLElement;
-    this.copyButton = document.getElementById('copy-brief') as HTMLButtonElement;
-    this.downloadButton = document.getElementById('download-brief') as HTMLButtonElement;
-    this.closeButton = document.getElementById('close-drawer') as HTMLButtonElement;
-    this.fallbackWrap = document.getElementById('brief-fallback-wrap') as HTMLElement;
-    this.fallbackText = document.getElementById('brief-fallback') as HTMLTextAreaElement;
+    this.root = requireElement<HTMLElement>('counter-drawer');
+    this.heading = requireElement<HTMLElement>('drawer-heading');
+    this.subject = requireElement<HTMLElement>('drawer-subject');
+    this.rounds = requireElement<HTMLOListElement>('drawer-rounds');
+    this.empty = requireElement<HTMLElement>('drawer-empty');
+    this.feedback = requireElement<HTMLElement>('drawer-feedback');
+    this.copyButton = requireElement<HTMLButtonElement>('copy-brief');
+    this.downloadButton = requireElement<HTMLButtonElement>('download-brief');
+    this.closeButton = requireElement<HTMLButtonElement>('close-drawer');
+    this.fallbackWrap = requireElement<HTMLElement>('brief-fallback-wrap');
+    this.fallbackText = requireElement<HTMLTextAreaElement>('brief-fallback');
     this.onCopy = onCopy;
     this.onDownload = onDownload;
     this.onClose = onClose;
     this.copyButton.addEventListener('click', () => this.onCopy());
     this.downloadButton.addEventListener('click', () => this.onDownload());
     this.closeButton.addEventListener('click', () => this.onClose());
-  }
-
-  isOpen(): boolean {
-    return !this.root.hidden;
   }
 
   open(state: DrawerState, moveFocus: boolean): void {
@@ -89,15 +70,11 @@ export class CounterDrawer {
     this.state = null;
   }
 
-  getState(): DrawerState | null {
-    return this.state;
-  }
-
-  setFeedback(message: string): void {
+  private setFeedback(message: string): void {
     this.feedback.textContent = message;
   }
 
-  showFallback(text: string): void {
+  private showFallback(text: string): void {
     this.fallbackWrap.hidden = false;
     this.fallbackText.value = text;
     this.fallbackText.focus();
@@ -108,20 +85,7 @@ export class CounterDrawer {
     if (!this.state) {
       return '';
     }
-    return buildBriefMarkdown({
-      filters: this.state.filters,
-      teamLabel: this.state.teamLabel,
-      teamId: this.state.teamId,
-      mapMeta: this.state.mapMeta,
-      stats: this.state.stats,
-      utilities: this.state.utilities,
-      deaths: this.state.deaths,
-      player: this.state.player,
-    });
-  }
-
-  exportFilename(): string {
-    return BRIEF_FILENAME;
+    return buildBriefMarkdown(this.state);
   }
 
   async copyBrief(): Promise<boolean> {
@@ -154,10 +118,7 @@ export class CounterDrawer {
     if (!state) {
       return;
     }
-    const playerText = state.player ?? (state.filters.player === 'all' ? 'All players' : state.filters.player);
-    this.subject.textContent = `${state.subjectLabel} | ${state.mapMeta.name} | ${sideLabel(
-      state.filters.side,
-    )} | ${playerText} | ${PHASE_LABELS[state.filters.phase]}`;
+    this.subject.textContent = drawerSubjectLine(state);
     this.rounds.replaceChildren();
     if (state.deaths.length === 0) {
       this.empty.hidden = false;

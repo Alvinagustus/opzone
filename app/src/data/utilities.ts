@@ -1,4 +1,11 @@
-import type { MapMeta, PlacedUtility, Point, UtilityType } from '../types';
+import type {
+  CircleUtility,
+  MapMeta,
+  PlacedUtility,
+  Point,
+  UtilityType,
+  WallUtility,
+} from '../types';
 import { WALL_DEFAULT_HALF_LENGTH } from '../constants';
 import { mapBounds, segmentLength } from '../geometry';
 
@@ -77,7 +84,58 @@ export function utilityLabel(type: UtilityType): string {
 
 export function metersLabel(units: number): string {
   const metres = (units / 100).toFixed(2).replace(/\.?0+$/, '');
-  return `${metres} m`;
+  return `${metres}m`;
+}
+
+/** Short palette subtitle: "4.1m (410u)" for circular types, a clear wall note otherwise. */
+export function utilityMetaLabel(type: UtilityType): string {
+  if (type.kind === 'wall') {
+    return 'Wall segment, 2 draggable ends';
+  }
+  return `${metersLabel(type.radius)} (${type.radius}u)`;
+}
+
+/**
+ * Build a circular smoke at a game-unit point. The radius comes from the
+ * utility type; a type without a radius falls back to 0.
+ */
+export function createCircleUtility(
+  type: UtilityType,
+  x: number,
+  y: number,
+  id: number,
+): CircleUtility {
+  return {
+    id,
+    typeId: type.id,
+    kind: 'circle',
+    x,
+    y,
+    radius: type.kind === 'circle' ? type.radius : 0,
+  };
+}
+
+/**
+ * Build a wall from its two endpoints. The midpoint is always derived from
+ * the endpoints, never stored.
+ */
+export function createWallUtility(
+  type: UtilityType,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  id: number,
+): WallUtility {
+  return {
+    id,
+    typeId: type.id,
+    kind: 'wall',
+    ax,
+    ay,
+    bx,
+    by,
+  };
 }
 
 /**
@@ -94,61 +152,35 @@ export function createPlacedUtility(
   mapMeta: MapMeta,
 ): PlacedUtility {
   if (type.kind === 'circle') {
-    const radius = type.radius ?? 0;
-    return {
-      id,
-      typeId: type.id,
-      kind: 'circle',
-      x,
-      y,
-      radius,
-      ax: x,
-      ay: y,
-      bx: x,
-      by: y,
-    };
+    return createCircleUtility(type, x, y, id);
   }
   const bounds = mapBounds(mapMeta);
   const half = WALL_DEFAULT_HALF_LENGTH;
-  let ay = y - half;
-  let by = y + half;
-  const span = bounds.maxY - bounds.minY;
-  if (span <= half * 2) {
-    ay = bounds.minY;
-    by = bounds.maxY;
-  } else {
-    if (ay < bounds.minY) {
-      by += bounds.minY - ay;
-      ay = bounds.minY;
-    }
-    if (by > bounds.maxY) {
-      ay -= by - bounds.maxY;
-      by = bounds.maxY;
-    }
-  }
+  const maxSpan = (bounds.maxY - bounds.minY) / 2;
+  const effectiveHalf = Math.min(half, maxSpan);
+  const centerY = Math.min(bounds.maxY - effectiveHalf, Math.max(bounds.minY + effectiveHalf, y));
   const ax = Math.min(bounds.maxX, Math.max(bounds.minX, x));
-  const bx = ax;
-  return {
-    id,
-    typeId: type.id,
-    kind: 'wall',
-    x: ax,
-    y: (ay + by) / 2,
-    radius: 0,
-    ax,
-    ay,
-    bx,
-    by,
-  };
+  return createWallUtility(type, ax, centerY - effectiveHalf, ax, centerY + effectiveHalf, id);
 }
 
-export function wallLength(utility: PlacedUtility): number {
-  return segmentLength({ x: utility.ax, y: utility.ay }, { x: utility.bx, y: utility.by });
+export function wallLength(wall: WallUtility): number {
+  return segmentLength({ x: wall.ax, y: wall.ay }, { x: wall.bx, y: wall.by });
 }
 
+/** Midpoint of a wall segment, or the center of a circular smoke. */
 export function utilityAnchor(utility: PlacedUtility): Point {
   if (utility.kind === 'wall') {
     return { x: (utility.ax + utility.bx) / 2, y: (utility.ay + utility.by) / 2 };
   }
   return { x: utility.x, y: utility.y };
+}
+
+/** True when the game-unit point lies inside a circular utility's radius. */
+export function circleContains(utility: PlacedUtility, point: Point): boolean {
+  if (utility.kind !== 'circle') {
+    return false;
+  }
+  const dx = point.x - utility.x;
+  const dy = point.y - utility.y;
+  return dx * dx + dy * dy <= utility.radius * utility.radius;
 }

@@ -1,7 +1,13 @@
-import type { DeathRecord, Filters, MapMeta, PlacedUtility } from '../types';
+import type {
+  DeathRecord,
+  Filters,
+  MapMeta,
+  PlacedUtility,
+  Point,
+} from '../types';
 import type { BlockStats } from './stats';
 import { formatPercent } from './stats';
-import { formatClock, formatPoint, sideLabel } from '../format';
+import { formatClock, formatPoint, playerLabel, sideLabel } from '../format';
 import { calloutLabel, nearestCalloutForGame } from '../geometry';
 import { PHASE_BOUNDS, PHASE_LABELS, filtersSummary } from './filters';
 import { utilityAnchor, utilityLabel, utilityTypeById, wallLength } from './utilities';
@@ -10,14 +16,18 @@ import { MAX_UTILITIES, PRE_UTIL_WINDOW_SECONDS } from '../constants';
 export const BRIEF_FILENAME = 'opzone-anti-op-brief.md';
 
 export interface BriefInput {
+  /** Effective filters of the slice this brief describes. */
   filters: Filters;
   teamLabel: string;
-  teamId?: string | null;
   mapMeta: MapMeta;
   stats: BlockStats;
   utilities: readonly PlacedUtility[];
   deaths: readonly DeathRecord[];
-  player: string | null;
+}
+
+function nearestCalloutText(mapMeta: MapMeta, point: Point): string {
+  const nearest = nearestCalloutForGame(mapMeta, point.x, point.y);
+  return nearest ? calloutLabel(nearest.callout) : 'no callouts on this map';
 }
 
 function utilityLine(utility: PlacedUtility, index: number, mapMeta: MapMeta): string {
@@ -25,8 +35,7 @@ function utilityLine(utility: PlacedUtility, index: number, mapMeta: MapMeta): s
   const kindText = type.kind === 'wall' ? 'wall segment' : 'circular smoke';
   const label = `${index + 1}. ${utilityLabel(type)} (${kindText})`;
   if (utility.kind === 'circle') {
-    const nearest = nearestCalloutForGame(mapMeta, utility.x, utility.y);
-    const calloutText = nearest ? calloutLabel(nearest.callout) : 'no callouts on this map';
+    const calloutText = nearestCalloutText(mapMeta, { x: utility.x, y: utility.y });
     return (
       `- ${label}` +
       ` | radius ${utility.radius} units (${(utility.radius / 100).toFixed(2)} m)` +
@@ -34,9 +43,7 @@ function utilityLine(utility: PlacedUtility, index: number, mapMeta: MapMeta): s
       ` | nearest callout: ${calloutText}`
     );
   }
-  const anchor = utilityAnchor(utility);
-  const nearest = nearestCalloutForGame(mapMeta, anchor.x, anchor.y);
-  const calloutText = nearest ? calloutLabel(nearest.callout) : 'no callouts on this map';
+  const calloutText = nearestCalloutText(mapMeta, utilityAnchor(utility));
   const length = wallLength(utility);
   return (
     `- ${label}` +
@@ -66,13 +73,8 @@ function deathLine(death: DeathRecord): string {
 }
 
 export function buildBriefMarkdown(input: BriefInput): string {
-  const { filters, teamLabel, mapMeta, stats, utilities, deaths, player } = input;
-  const playerText = player ?? (filters.player === 'all' ? 'All players' : filters.player);
-  const effectiveFilters: Filters = {
-    ...filters,
-    team: input.teamId ?? filters.team,
-    player: player ?? filters.player,
-  };
+  const { filters, teamLabel, mapMeta, stats, utilities, deaths } = input;
+  const playerText = playerLabel(filters.player);
   const lines: string[] = [];
   lines.push('# OpZone Anti-Op Brief');
   lines.push('');
@@ -81,7 +83,7 @@ export function buildBriefMarkdown(input: BriefInput): string {
   lines.push(`Side: ${sideLabel(filters.side)}`);
   lines.push(`Player: ${playerText}`);
   lines.push(`Round phase: ${PHASE_LABELS[filters.phase]} (${PHASE_BOUNDS[filters.phase]})`);
-  lines.push(`Filter summary: ${filtersSummary(effectiveFilters, teamLabel, mapMeta.name)}`);
+  lines.push(`Filter summary: ${filtersSummary(filters, teamLabel, mapMeta.name)}`);
   lines.push('');
   lines.push('## Sightline coverage');
   lines.push(`- Active sightlines: ${stats.activeKills}`);
@@ -123,57 +125,4 @@ export function buildBriefMarkdown(input: BriefInput): string {
   lines.push('- VALORANT is a trademark of Riot Games, Inc. Map metadata from valorant-api.com.');
   lines.push('');
   return lines.join('\n');
-}
-
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    if (
-      typeof navigator !== 'undefined' &&
-      navigator.clipboard &&
-      typeof navigator.clipboard.writeText === 'function'
-    ) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fall through to the textarea fallback.
-  }
-  return legacyCopy(text);
-}
-
-export function legacyCopy(text: string): boolean {
-  if (typeof document === 'undefined') {
-    return false;
-  }
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.setAttribute('readonly', '');
-  textarea.style.position = 'fixed';
-  textarea.style.top = '-1000px';
-  textarea.style.left = '-1000px';
-  textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
-  textarea.select();
-  textarea.setSelectionRange(0, text.length);
-  let ok = false;
-  try {
-    ok = document.execCommand('copy');
-  } catch {
-    ok = false;
-  }
-  document.body.removeChild(textarea);
-  return ok;
-}
-
-export function downloadMarkdown(text: string, filename = BRIEF_FILENAME): void {
-  const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.rel = 'noopener';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

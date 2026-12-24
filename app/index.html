@@ -96,7 +96,7 @@
 
         <section class="placed" aria-labelledby="placed-heading">
           <h3 id="placed-heading" class="sub-title">
-            Placed utilities <span id="utility-count" class="count-badge">0 / 3</span>
+            Placed utilities <span id="utility-count" class="count-badge">0</span>
           </h3>
           <p id="utility-empty" class="hint">No utilities placed yet.</p>
           <ol id="utility-list" class="utility-list"></ol>
@@ -137,7 +137,7 @@
         <p id="map-notice" class="notice" role="status" aria-live="polite"></p>
 
         <ul class="legend" aria-label="Map legend">
-          <li><span class="swatch swatch-active" aria-hidden="true"></span>Active sightline #FF4655</li>
+          <li><span class="swatch swatch-active" aria-hidden="true"></span>Active sightline <span id="legend-active-hex"></span></li>
           <li><span class="swatch swatch-blocked" aria-hidden="true"></span>Blocked sightline (muted slate)</li>
           <li><span class="swatch swatch-anchor" aria-hidden="true"></span>Operator anchor</li>
           <li><span class="swatch swatch-death" aria-hidden="true"></span>Op Death cross</li>
@@ -185,7 +185,7 @@
             </div>
             <div class="stat-row">
               <dt>Utilities placed</dt>
-              <dd id="stat-utilities">0 / 3</dd>
+              <dd id="stat-utilities">0</dd>
             </div>
           </dl>
           <p id="solver-result" class="solver-result" hidden></p>

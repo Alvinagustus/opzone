@@ -78,9 +78,49 @@ function numberAt(row: unknown[], index: IndexMap, field: string): number | null
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+/** Coordinates are integer game units by contract (docs/METHODOLOGY.md). */
+function coordinateAt(row: unknown[], index: IndexMap, field: string): number | null {
+  const value = row[index[field]];
+  return typeof value === 'number' && Number.isInteger(value) ? value : null;
+}
+
 function sideAt(row: unknown[], index: IndexMap): Side | null {
   const value = row[index.side];
   return value === 'attack' || value === 'defense' ? value : null;
+}
+
+function validateMeta(raw: RawBundle): BundleMeta {
+  const meta: unknown = raw.meta;
+  if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) {
+    throw new Error('Bundle meta must be an object.');
+  }
+  const record = meta as Record<string, unknown>;
+  const generatedAt = record.generated_at;
+  if (typeof generatedAt !== 'string' || generatedAt.length === 0) {
+    throw new Error('Bundle meta.generated_at must be a non-empty string.');
+  }
+  if (!generatedAt.endsWith('Z') || Number.isNaN(Date.parse(generatedAt))) {
+    throw new Error(`Bundle meta.generated_at must be an ISO UTC timestamp ending in Z: ${generatedAt}`);
+  }
+  const counts: Record<'series_count' | 'games_count' | 'op_kills_count' | 'op_deaths_count', number> = {
+    series_count: 0,
+    games_count: 0,
+    op_kills_count: 0,
+    op_deaths_count: 0,
+  };
+  for (const key of [
+    'series_count',
+    'games_count',
+    'op_kills_count',
+    'op_deaths_count',
+  ] as const) {
+    const value = record[key];
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+      throw new Error(`Bundle meta.${key} must be a non-negative integer.`);
+    }
+    counts[key] = value;
+  }
+  return { generated_at: generatedAt, ...counts };
 }
 
 function decodePreUtil(value: unknown): PreUtilCast[] {
@@ -111,7 +151,7 @@ function decodePreUtil(value: unknown): PreUtilCast[] {
   return casts.slice(0, 3);
 }
 
-export function decodeKillRow(row: unknown, index: IndexMap): KillRecord | null {
+function decodeKillRow(row: unknown, index: IndexMap): KillRecord | null {
   if (!Array.isArray(row)) {
     return null;
   }
@@ -123,10 +163,10 @@ export function decodeKillRow(row: unknown, index: IndexMap): KillRecord | null 
   const team_id = textAt(row, index, 'team_id');
   const player = textAt(row, index, 'player');
   const agent = textAt(row, index, 'agent');
-  const op_x = numberAt(row, index, 'op_x');
-  const op_y = numberAt(row, index, 'op_y');
-  const vic_x = numberAt(row, index, 'vic_x');
-  const vic_y = numberAt(row, index, 'vic_y');
+  const op_x = coordinateAt(row, index, 'op_x');
+  const op_y = coordinateAt(row, index, 'op_y');
+  const vic_x = coordinateAt(row, index, 'vic_x');
+  const vic_y = coordinateAt(row, index, 'vic_y');
   if (
     series_id === null ||
     round_id === null ||
@@ -160,7 +200,7 @@ export function decodeKillRow(row: unknown, index: IndexMap): KillRecord | null 
   };
 }
 
-export function decodeDeathRow(row: unknown, index: IndexMap): DeathRecord | null {
+function decodeDeathRow(row: unknown, index: IndexMap): DeathRecord | null {
   if (!Array.isArray(row)) {
     return null;
   }
@@ -172,8 +212,8 @@ export function decodeDeathRow(row: unknown, index: IndexMap): DeathRecord | nul
   const team_id = textAt(row, index, 'team_id');
   const player = textAt(row, index, 'player');
   const agent = textAt(row, index, 'agent');
-  const x = numberAt(row, index, 'x');
-  const y = numberAt(row, index, 'y');
+  const x = coordinateAt(row, index, 'x');
+  const y = coordinateAt(row, index, 'y');
   const rawWeapon = row[index.killer_weapon];
   const killer_weapon = typeof rawWeapon === 'string' && rawWeapon.length > 0 ? rawWeapon : null;
   if (
@@ -227,6 +267,7 @@ export function decodeBundleWithReport(raw: RawBundle): DecodeReport {
   if (!Array.isArray(raw.kills) || !Array.isArray(raw.deaths)) {
     throw new Error('Bundle kills and deaths must be arrays.');
   }
+  const meta = validateMeta(raw);
   const killIndex = indexFor(raw.field_order.kills, 'kills', KILL_FIELDS);
   const deathIndex = indexFor(raw.field_order.deaths, 'deaths', DEATH_FIELDS);
   const kills: KillRecord[] = [];
@@ -249,13 +290,6 @@ export function decodeBundleWithReport(raw: RawBundle): DecodeReport {
       skippedDeaths += 1;
     }
   }
-  const meta: BundleMeta = {
-    generated_at: String(raw.meta.generated_at ?? ''),
-    series_count: Number(raw.meta.series_count ?? 0),
-    games_count: Number(raw.meta.games_count ?? 0),
-    op_kills_count: Number(raw.meta.op_kills_count ?? 0),
-    op_deaths_count: Number(raw.meta.op_deaths_count ?? 0),
-  };
   const teams: Team[] = raw.teams
     .filter(
       (team): team is Team =>
@@ -295,39 +329,131 @@ export function orderTeams(teams: readonly Team[]): Team[] {
   return [...pinned, ...rest];
 }
 
-export interface DefaultMapSide {
+export interface DefaultLanding {
+  team: string;
   map: string;
   side: Side;
+  count: number;
+}
+
+export const READABLE_SLICE_MIN_KILLS = 10;
+export const READABLE_SLICE_MAX_KILLS = 60;
+
+interface SliceCount {
+  map: string;
+  side: Side;
+  count: number;
+}
+
+const SIDE_PREFERENCE: readonly Side[] = ['defense', 'attack'];
+
+function isReadableCount(count: number): boolean {
+  return count >= READABLE_SLICE_MIN_KILLS && count <= READABLE_SLICE_MAX_KILLS;
+}
+
+/** Kill counts per (map, side) in maps.json order, optionally for one team. */
+function sliceCountsFor(
+  maps: readonly { key: string }[],
+  kills: readonly KillRecord[],
+  teamId: string | null,
+): SliceCount[] {
+  const counts = new Map<string, Record<Side, number>>();
+  for (const kill of kills) {
+    if (teamId !== null && kill.team_id !== teamId) {
+      continue;
+    }
+    const entry = counts.get(kill.map) ?? { defense: 0, attack: 0 };
+    entry[kill.side] += 1;
+    counts.set(kill.map, entry);
+  }
+  const slices: SliceCount[] = [];
+  for (const map of maps) {
+    const entry = counts.get(map.key);
+    if (!entry) {
+      continue;
+    }
+    for (const side of SIDE_PREFERENCE) {
+      slices.push({ map: map.key, side, count: entry[side] });
+    }
+  }
+  return slices;
 }
 
 /**
- * Pick the map and side with the most Operator kills so the first view is the
- * densest real slice. Ties break to the order given by the caller.
+ * Highest count that passes the predicate. Ties go to Defense first, then to
+ * the earliest map in maps.json order (slices are built in that order).
  */
-export function chooseDefaultMapSide(
-  maps: readonly { key: string }[],
-  kills: readonly KillRecord[],
-): DefaultMapSide {
-  const countsByMap = new Map<string, number>();
-  const countsBySide = new Map<string, { defense: number; attack: number }>();
-  for (const kill of kills) {
-    countsByMap.set(kill.map, (countsByMap.get(kill.map) ?? 0) + 1);
-    const sides = countsBySide.get(kill.map) ?? { defense: 0, attack: 0 };
-    sides[kill.side] += 1;
-    countsBySide.set(kill.map, sides);
-  }
-  let bestMap = maps[0]?.key ?? '';
-  let bestMapCount = -1;
-  for (const map of maps) {
-    const count = countsByMap.get(map.key) ?? 0;
-    if (count > bestMapCount) {
-      bestMap = map.key;
-      bestMapCount = count;
+function bestSlice(
+  slices: readonly SliceCount[],
+  accept: (count: number) => boolean,
+): SliceCount | null {
+  let best: SliceCount | null = null;
+  for (const slice of slices) {
+    if (!accept(slice.count)) {
+      continue;
+    }
+    if (best === null || slice.count > best.count) {
+      best = slice;
+      continue;
+    }
+    if (slice.count < best.count) {
+      continue;
+    }
+    if (SIDE_PREFERENCE.indexOf(slice.side) < SIDE_PREFERENCE.indexOf(best.side)) {
+      best = slice;
     }
   }
-  const sides = countsBySide.get(bestMap) ?? { defense: 0, attack: 0 };
-  const side: Side = sides.defense >= sides.attack ? 'defense' : 'attack';
-  return { map: bestMap, side };
+  return best;
+}
+
+/**
+ * Pick the first view: Cloud9 if it has kills, else Cloud9 GC if it has kills,
+ * else the whole corpus. For that team, prefer Defense slices with 10 to 60
+ * kills (highest count first), then Attack slices in that range, then the
+ * highest-count slice of any size. Ties go to Defense, then maps.json order.
+ */
+export function chooseDefaultLanding(
+  teams: readonly Team[],
+  maps: readonly { key: string }[],
+  kills: readonly KillRecord[],
+): DefaultLanding {
+  const teamExists = (id: string) => teams.some((team) => team.id === id);
+  const teamHasKills = (id: string) => kills.some((kill) => kill.team_id === id);
+
+  let team = 'all';
+  if (teamExists(CLOUD9_TEAM_ID) && teamHasKills(CLOUD9_TEAM_ID)) {
+    team = CLOUD9_TEAM_ID;
+  } else if (teamExists(CLOUD9_GC_TEAM_ID) && teamHasKills(CLOUD9_GC_TEAM_ID)) {
+    team = CLOUD9_GC_TEAM_ID;
+  }
+
+  if (team !== 'all') {
+    const slices = sliceCountsFor(maps, kills, team);
+    const readableDefense = bestSlice(
+      slices.filter((slice) => slice.side === 'defense'),
+      isReadableCount,
+    );
+    if (readableDefense) {
+      return { team, ...readableDefense };
+    }
+    const readableAttack = bestSlice(
+      slices.filter((slice) => slice.side === 'attack'),
+      isReadableCount,
+    );
+    if (readableAttack) {
+      return { team, ...readableAttack };
+    }
+    const densest = bestSlice(slices, () => true);
+    if (densest) {
+      return { team, ...densest };
+    }
+  }
+
+  const corpusDensest = bestSlice(sliceCountsFor(maps, kills, null), () => true);
+  if (corpusDensest) {
+    return { team: 'all', ...corpusDensest };
+  }
+  return { team: 'all', map: maps[0]?.key ?? '', side: 'defense', count: 0 };
 }
 
 export function buildMapsLookup(maps: MapsFile): Map<string, MapsFile['maps'][number]> {

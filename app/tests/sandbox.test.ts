@@ -5,70 +5,17 @@ import {
   formatPercent,
   utilityBlocksSegment,
 } from '../src/data/stats';
-import { createPlacedUtility, UTILITY_TYPE_MAP, wallLength } from '../src/data/utilities';
+import {
+  createPlacedUtility,
+  metersLabel,
+  UTILITY_TYPE_MAP,
+  utilityMetaLabel,
+  wallLength,
+} from '../src/data/utilities';
 import { optimizeSmokes } from '../src/data/solver';
-import type { KillRecord, MapMeta, PlacedUtility } from '../src/types';
+import { makeKill, makeSmoke, makeTestMap, makeWall } from './fixtures/records';
 
-const MAP_META = {
-  uuid: 'u1',
-  name: 'Test Map',
-  key: 'test',
-  map_url: '',
-  minimap_url: '',
-  x_multiplier: 0.0001,
-  y_multiplier: -0.0001,
-  x_scalar_to_add: 0.5,
-  y_scalar_to_add: 0.5,
-  callouts: [],
-} as unknown as MapMeta;
-
-function kill(overrides: Partial<KillRecord>): KillRecord {
-  return {
-    series_id: '1',
-    round_id: 'round-1',
-    clock_s: 10,
-    map: 'test',
-    side: 'defense',
-    team_id: 't1',
-    player: 'Alpha',
-    agent: 'jett',
-    op_x: 0,
-    op_y: 0,
-    vic_x: 1000,
-    vic_y: 0,
-    ...overrides,
-  };
-}
-
-function smoke(x: number, y: number, radius: number, id = 1): PlacedUtility {
-  return {
-    id,
-    typeId: 'omen-dark-cover',
-    kind: 'circle',
-    x,
-    y,
-    radius,
-    ax: x,
-    ay: y,
-    bx: x,
-    by: y,
-  };
-}
-
-function wall(ax: number, ay: number, bx: number, by: number, id = 1): PlacedUtility {
-  return {
-    id,
-    typeId: 'viper-toxic-screen',
-    kind: 'wall',
-    x: (ax + bx) / 2,
-    y: (ay + by) / 2,
-    radius: 0,
-    ax,
-    ay,
-    bx,
-    by,
-  };
-}
+const MAP_META = makeTestMap();
 
 describe('utility radii', () => {
   it('uses the exact game-unit radii', () => {
@@ -84,12 +31,13 @@ describe('utility radii', () => {
   it('creates a default wall centered on the clicked point', () => {
     const placed = createPlacedUtility(UTILITY_TYPE_MAP['viper-toxic-screen'], 1000, 1000, 7, MAP_META);
     expect(placed.kind).toBe('wall');
+    if (placed.kind !== 'wall') {
+      return;
+    }
     expect(placed.ax).toBe(1000);
     expect(placed.bx).toBe(1000);
     expect(placed.ay).toBe(0);
     expect(placed.by).toBe(2000);
-    expect(placed.x).toBe(1000);
-    expect(placed.y).toBe(1000);
     expect(wallLength(placed)).toBe(2000);
   });
 
@@ -101,16 +49,47 @@ describe('utility radii', () => {
       8,
       MAP_META,
     );
+    expect(placed.kind).toBe('wall');
+    if (placed.kind !== 'wall') {
+      return;
+    }
     expect(placed.ay).toBeGreaterThanOrEqual(-5000);
     expect(placed.by).toBeLessThanOrEqual(5000);
     expect(placed.by - placed.ay).toBeCloseTo(2000, 6);
   });
 });
 
+describe('utility palette meta', () => {
+  it('formats metres with the right decimals and no trailing zeros', () => {
+    expect(metersLabel(410)).toBe('4.1m');
+    expect(metersLabel(450)).toBe('4.5m');
+    expect(metersLabel(475)).toBe('4.75m');
+    expect(metersLabel(105)).toBe('1.05m');
+    expect(metersLabel(1000)).toBe('10m');
+  });
+
+  it('uses a compact "4.1m (410u)" subtitle for circular types', () => {
+    expect(utilityMetaLabel(UTILITY_TYPE_MAP['omen-dark-cover'])).toBe('4.1m (410u)');
+    expect(utilityMetaLabel(UTILITY_TYPE_MAP['brimstone-sky-smoke'])).toBe('4.1m (410u)');
+    expect(utilityMetaLabel(UTILITY_TYPE_MAP['viper-poison-cloud'])).toBe('4.5m (450u)');
+    expect(utilityMetaLabel(UTILITY_TYPE_MAP['harbor-cove'])).toBe('4.5m (450u)');
+    expect(utilityMetaLabel(UTILITY_TYPE_MAP['astra-nebula'])).toBe('4.75m (475u)');
+  });
+
+  it('keeps a clear wall subtitle', () => {
+    expect(utilityMetaLabel(UTILITY_TYPE_MAP['viper-toxic-screen'])).toBe(
+      'Wall segment, 2 draggable ends',
+    );
+  });
+});
+
 describe('blocking stats', () => {
   it('blocks sightlines with the circle radius rule', () => {
-    const kills = [kill({}), kill({ op_x: 0, op_y: 5000, vic_x: 1000, vic_y: 5000 })];
-    const placer = smoke(500, 400, 410);
+    const kills = [
+      makeKill(),
+      makeKill({ op_x: 0, op_y: 5000, vic_x: 1000, vic_y: 5000 }),
+    ];
+    const placer = makeSmoke(500, 400, 410);
     const stats = computeBlockStats(kills, [placer]);
     expect(stats.activeKills).toBe(2);
     expect(stats.blockedKills).toBe(1);
@@ -119,22 +98,28 @@ describe('blocking stats', () => {
   });
 
   it('blocks sightlines with a wall segment', () => {
-    const kills = [kill({}), kill({ op_x: 0, op_y: 5000, vic_x: 1000, vic_y: 5000 })];
-    const blocker = wall(500, -500, 500, 500);
+    const kills = [
+      makeKill(),
+      makeKill({ op_x: 0, op_y: 5000, vic_x: 1000, vic_y: 5000 }),
+    ];
+    const blocker = makeWall(500, -500, 500, 500);
     const stats = computeBlockStats(kills, [blocker]);
     expect(stats.blockedKills).toBe(1);
     expect(stats.blocked).toEqual([true, false]);
   });
 
   it('counts a sightline once even when several utilities hit it', () => {
-    const kills = [kill({})];
-    const stats = computeBlockStats(kills, [smoke(300, 0, 410, 1), smoke(700, 0, 410, 2)]);
+    const kills = [makeKill()];
+    const stats = computeBlockStats(kills, [
+      makeSmoke(300, 0, 410, { id: 1 }),
+      makeSmoke(700, 0, 410, { id: 2 }),
+    ]);
     expect(stats.blockedKills).toBe(1);
     expect(stats.perUtility).toEqual([1, 1]);
   });
 
   it('shows 0% when there are no active kills', () => {
-    const stats = computeBlockStats([], [smoke(0, 0, 410)]);
+    const stats = computeBlockStats([], [makeSmoke(0, 0, 410)]);
     expect(stats.activeKills).toBe(0);
     expect(stats.blockedKills).toBe(0);
     expect(stats.deniedPercent).toBe(0);
@@ -161,18 +146,22 @@ describe('blocking stats', () => {
   });
 
   it('checks a single utility against a segment', () => {
-    expect(utilityBlocksSegment(smoke(500, 10, 10), { x: 0, y: 0 }, { x: 1000, y: 0 })).toBe(true);
-    expect(utilityBlocksSegment(smoke(500, 11, 10), { x: 0, y: 0 }, { x: 1000, y: 0 })).toBe(false);
-    expect(utilityBlocksSegment(wall(500, -100, 500, 100), { x: 0, y: 0 }, { x: 1000, y: 0 })).toBe(
+    expect(utilityBlocksSegment(makeSmoke(500, 10, 10), { x: 0, y: 0 }, { x: 1000, y: 0 })).toBe(
       true,
     );
+    expect(utilityBlocksSegment(makeSmoke(500, 11, 10), { x: 0, y: 0 }, { x: 1000, y: 0 })).toBe(
+      false,
+    );
+    expect(
+      utilityBlocksSegment(makeWall(500, -100, 500, 100), { x: 0, y: 0 }, { x: 1000, y: 0 }),
+    ).toBe(true);
   });
 });
 
 describe('solver integration', () => {
   it('matches the greedy reference on a small fixture', () => {
     const kills = [0, 100, 200, 5000].map((y) =>
-      kill({ op_x: 0, op_y: y, vic_x: 2000, vic_y: y }),
+      makeKill({ op_x: 0, op_y: y, vic_x: 2000, vic_y: y }),
     );
     expect(optimizeSmokes(kills, 410, 1)).toEqual([{ x: 500, y: 0 }]);
     expect(optimizeSmokes(kills, 410, 2)).toEqual([

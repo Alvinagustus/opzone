@@ -1,9 +1,9 @@
-import type { KillRecord, PlacedUtility, Point, UtilityType } from '../types';
+import type { KillRecord, Point } from '../types';
 import type { Segment } from '../geometry';
 import { findOptimalSmokes } from '../geometry';
 import { SOLVER_GRID_SIZE } from '../constants';
 
-export function sightlineSegments(kills: readonly KillRecord[]): Segment[] {
+function sightlineSegments(kills: readonly KillRecord[]): Segment[] {
   return kills.map((kill) => [
     { x: kill.op_x, y: kill.op_y },
     { x: kill.vic_x, y: kill.vic_y },
@@ -18,19 +18,4 @@ export function sightlineSegments(kills: readonly KillRecord[]): Segment[] {
  */
 export function optimizeSmokes(kills: readonly KillRecord[], radius: number, k: 1 | 2): Point[] {
   return findOptimalSmokes(sightlineSegments(kills), radius, k, SOLVER_GRID_SIZE);
-}
-
-export function utilityFromCenter(type: UtilityType, center: Point, id: number): PlacedUtility {
-  return {
-    id,
-    typeId: type.id,
-    kind: 'circle',
-    x: center.x,
-    y: center.y,
-    radius: type.radius ?? 0,
-    ax: center.x,
-    ay: center.y,
-    bx: center.x,
-    by: center.y,
-  };
 }
