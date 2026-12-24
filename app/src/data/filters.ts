@@ -1,5 +1,21 @@
-import type { DeathRecord, Filters, KillRecord, PhaseBucket, Side, TeamFilter } from '../types';
+import type {
+  CircuitFilter,
+  DeathRecord,
+  Filters,
+  KillRecord,
+  PhaseBucket,
+  Side,
+  Team,
+  TeamFilter,
+} from '../types';
 import { playerLabel, sideLabel } from '../format';
+
+export const CIRCUIT_LABELS: Record<CircuitFilter, string> = {
+  all: 'All circuits',
+  vct: 'VCT',
+  gc: 'Game Changers',
+};
+
 export const PHASE_LABELS: Record<PhaseBucket, string> = {
   all: 'All phases',
   early: '0 to 20 s',
@@ -18,6 +34,41 @@ export const PHASE_ORDER: readonly PhaseBucket[] = ['all', 'early', 'mid', 'late
 
 const ROUND_PHASE_EARLY_CUTOFF = 20;
 const ROUND_PHASE_MID_CUTOFF = 45;
+
+export function gcTeamIds(teams: readonly Team[]): Set<string> {
+  const ids = new Set<string>();
+  for (const team of teams) {
+    if (team.is_gc) {
+      ids.add(team.id);
+    }
+  }
+  return ids;
+}
+
+export function filterTeamsByCircuit(
+  teams: readonly Team[],
+  circuit: CircuitFilter = 'all',
+): Team[] {
+  if (circuit === 'gc') {
+    return teams.filter((team) => team.is_gc);
+  }
+  if (circuit === 'vct') {
+    return teams.filter((team) => !team.is_gc);
+  }
+  return [...teams];
+}
+
+export function matchesCircuit(
+  teamId: string,
+  circuit: CircuitFilter | undefined,
+  gcIds?: ReadonlySet<string>,
+): boolean {
+  if (!circuit || circuit === 'all' || !gcIds) {
+    return true;
+  }
+  const isGc = gcIds.has(teamId);
+  return circuit === 'gc' ? isGc : !isGc;
+}
 
 export function phaseOf(clockS: number): Exclude<PhaseBucket, 'all'> {
   if (clockS < ROUND_PHASE_EARLY_CUTOFF) {
@@ -41,8 +92,16 @@ interface FilterableRecord {
   clock_s: number;
 }
 
-function matchesFilters(record: FilterableRecord, filters: Filters): boolean {
-  if (filters.team !== 'all' && record.team_id !== filters.team) {
+function matchesFilters(
+  record: FilterableRecord,
+  filters: Filters,
+  gcIds?: ReadonlySet<string>,
+): boolean {
+  if (filters.team !== 'all') {
+    if (record.team_id !== filters.team) {
+      return false;
+    }
+  } else if (!matchesCircuit(record.team_id, filters.circuit, gcIds)) {
     return false;
   }
   if (record.map !== filters.map) {
@@ -57,12 +116,20 @@ function matchesFilters(record: FilterableRecord, filters: Filters): boolean {
   return matchesPhase(record.clock_s, filters.phase);
 }
 
-export function filterKills(kills: readonly KillRecord[], filters: Filters): KillRecord[] {
-  return kills.filter((kill) => matchesFilters(kill, filters));
+export function filterKills(
+  kills: readonly KillRecord[],
+  filters: Filters,
+  gcIds?: ReadonlySet<string>,
+): KillRecord[] {
+  return kills.filter((kill) => matchesFilters(kill, filters, gcIds));
 }
 
-export function filterDeaths(deaths: readonly DeathRecord[], filters: Filters): DeathRecord[] {
-  return deaths.filter((death) => matchesFilters(death, filters));
+export function filterDeaths(
+  deaths: readonly DeathRecord[],
+  filters: Filters,
+  gcIds?: ReadonlySet<string>,
+): DeathRecord[] {
+  return deaths.filter((death) => matchesFilters(death, filters, gcIds));
 }
 
 /**
@@ -74,10 +141,14 @@ export function playerOptions(
   team: TeamFilter,
   map: string,
   side: Side,
+  circuit: CircuitFilter = 'all',
+  gcIds?: ReadonlySet<string>,
 ): string[] {
   const names = new Set<string>();
   for (const kill of kills) {
-    if ((team === 'all' || kill.team_id === team) && kill.map === map && kill.side === side) {
+    const teamMatches =
+      team !== 'all' ? kill.team_id === team : matchesCircuit(kill.team_id, circuit, gcIds);
+    if (teamMatches && kill.map === map && kill.side === side) {
       names.add(kill.player);
     }
   }

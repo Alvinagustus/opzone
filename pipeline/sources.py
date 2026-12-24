@@ -3,11 +3,21 @@
 from __future__ import annotations
 
 import csv
+import io
 import json
-from compression import zstd
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator, Mapping
+
+try:
+    from compression import zstd as _stdlib_zstd  # Python 3.14+
+except ImportError:
+    _stdlib_zstd = None
+
+try:
+    import zstandard as _zstandard  # Python 3.11-3.13 fallback
+except ImportError:
+    _zstandard = None
 
 ENVELOPE_NEEDLES = (
     "player-killed-player",
@@ -95,8 +105,20 @@ def valid_games_by_series(
 
 
 def _iter_zstd_lines(path: str | Path) -> Iterator[str]:
-    with zstd.open(path, "rt", encoding="utf-8") as handle:
-        yield from handle
+    if _stdlib_zstd is not None:
+        with _stdlib_zstd.open(path, "rt", encoding="utf-8") as handle:
+            yield from handle
+        return
+    if _zstandard is not None:
+        dctx = _zstandard.ZstdDecompressor()
+        with open(path, "rb") as raw:
+            with dctx.stream_reader(raw) as reader:
+                with io.TextIOWrapper(reader, encoding="utf-8") as handle:
+                    yield from handle
+        return
+    raise RuntimeError(
+        "Zstandard support requires Python 3.14+ (compression.zstd) or the 'zstandard' package."
+    )
 
 
 def load_supplements(

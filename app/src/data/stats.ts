@@ -1,4 +1,4 @@
-import type { KillRecord, PlacedUtility, Point } from '../types';
+import type { DeathRecord, KillRecord, PlacedUtility, Point } from '../types';
 import { segmentIntersectsCircle, segmentIntersectsSegment } from '../geometry';
 
 export interface BlockStats {
@@ -8,6 +8,18 @@ export interface BlockStats {
   blocked: boolean[];
   perUtility: number[];
   utilityCount: number;
+}
+
+export interface RankedCount {
+  label: string;
+  count: number;
+}
+
+export interface CounterDeathSummary {
+  totalDeaths: number;
+  deathsWithPreUtil: number;
+  topPreUtil: RankedCount[];
+  topWeapons: RankedCount[];
 }
 
 export function emptyBlockStats(): BlockStats {
@@ -64,6 +76,49 @@ export function computeBlockStats(
     blocked,
     perUtility,
     utilityCount: utilities.length,
+  };
+}
+
+/**
+ * Aggregate opponent pre-death utility (counted once per death where the
+ * ability appears within the 5 s temporal-proximity window) and killer weapons
+ * across a slice of Operator deaths.
+ */
+export function summarizeCounterDeaths(
+  deaths: readonly DeathRecord[],
+  topN = 3,
+): CounterDeathSummary {
+  const utilCounts = new Map<string, number>();
+  const weaponCounts = new Map<string, number>();
+  let deathsWithPreUtil = 0;
+
+  for (const death of deaths) {
+    const weapon = death.killer_weapon ?? 'Ability / other';
+    weaponCounts.set(weapon, (weaponCounts.get(weapon) ?? 0) + 1);
+
+    if (death.pre_util.length > 0) {
+      deathsWithPreUtil += 1;
+      const seenAbilities = new Set<string>();
+      for (const cast of death.pre_util) {
+        if (!seenAbilities.has(cast.ability)) {
+          seenAbilities.add(cast.ability);
+          utilCounts.set(cast.ability, (utilCounts.get(cast.ability) ?? 0) + 1);
+        }
+      }
+    }
+  }
+
+  const rank = (counts: Map<string, number>): RankedCount[] =>
+    [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'en'))
+      .slice(0, topN)
+      .map(([label, count]) => ({ label, count }));
+
+  return {
+    totalDeaths: deaths.length,
+    deathsWithPreUtil,
+    topPreUtil: rank(utilCounts),
+    topWeapons: rank(weaponCounts),
   };
 }
 

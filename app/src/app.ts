@@ -25,10 +25,13 @@ import {
   utilityLabel,
 } from './data/utilities';
 import { loadMinimapImage } from './canvas/minimap-image';
+import { exportAnnotatedMapPng } from './canvas/export-png';
 import { TacticalMap, type TacticalMapState } from './canvas/tactical-map';
 import { Controls } from './components/controls';
 import { StatsPanel } from './components/stats-panel';
 import { CounterDrawer } from './components/counter-drawer';
+import { copyText } from './clipboard';
+import { decodeUrlState, encodeUrlState } from './data/url-state';
 import { requireElement } from './dom';
 import { applyThemeColors } from './theme';
 import {
@@ -66,23 +69,30 @@ async function loadAppState(): Promise<AppState> {
     errorBox.hidden = false;
     errorBox.textContent = `Skipped ${skippedKills} malformed kill rows and ${skippedDeaths} malformed death rows.`;
   }
+  const mapLookup = buildMapsLookup(maps);
+  const restored = decodeUrlState(window.location.search, { bundle, maps, mapLookup });
   const landing = chooseDefaultLanding(bundle.teams, maps.maps, bundle.kills);
-  const filters: Filters = {
-    team: landing.team,
-    map: landing.map,
-    side: landing.side,
-    player: 'all',
-    phase: 'all',
-  };
+  const filters: Filters = restored
+    ? restored.filters
+    : {
+        circuit: 'all',
+        team: landing.team,
+        map: landing.map,
+        side: landing.side,
+        player: 'all',
+        phase: 'all',
+      };
+  const utilities = restored ? restored.utilities : [];
+  const showCallouts = restored ? restored.showCallouts : false;
   const state: AppState = {
     bundle,
     maps,
-    mapLookup: buildMapsLookup(maps),
+    mapLookup,
     filters,
-    utilities: [],
-    selectedUtilityId: null,
-    showCallouts: false,
-    nextUtilityId: 1,
+    utilities,
+    selectedUtilityId: utilities[0]?.id ?? null,
+    showCallouts,
+    nextUtilityId: utilities.length + 1,
     slice: emptySlice(),
     image: null,
     imageCache: new Map(),
@@ -123,9 +133,12 @@ export async function boot(): Promise<void> {
   const mapScale = requireElement<HTMLElement>('map-scale');
   const mapSubheading = requireElement<HTMLElement>('map-subheading');
   const calloutToggle = requireElement<HTMLInputElement>('toggle-callouts');
+  const copyLinkButton = requireElement<HTMLButtonElement>('copy-link');
+  const exportPngButton = requireElement<HTMLButtonElement>('export-png');
   const retryButton = requireElement<HTMLButtonElement>('retry-image');
   const openDrawerButton = requireElement<HTMLButtonElement>('open-drawer');
   const utilityList = requireElement<HTMLOListElement>('utility-list');
+  calloutToggle.checked = state.showCallouts;
 
   const drawer = new CounterDrawer(
     () => {
@@ -208,15 +221,33 @@ export async function boot(): Promise<void> {
     tacticalMap.update(mapSnapshot());
   }
 
+  function syncUrl(): void {
+    const query = encodeUrlState({
+      filters: state.filters,
+      utilities: state.utilities,
+      showCallouts: state.showCallouts,
+    });
+    const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    try {
+      window.history.replaceState(null, '', nextUrl);
+    } catch {
+      // Ignore history restrictions in sandboxed environments.
+    }
+  }
+
   function render(): void {
     const mapMeta = currentMapMeta();
     statsPanel.render(state.slice.stats, state.slice.deaths.length, true);
     statsPanel.renderUtilityList(state.utilities, state.selectedUtilityId);
     mapTitle.textContent = mapMeta.name;
     mapScale.style.setProperty('--ten-metres', String(Math.abs(mapMeta.x_multiplier) * 1000));
-    mapSubheading.textContent = `${teamLabel(state.bundle.teams, state.filters.team)} · ${sideLabel(
-      state.filters.side,
-    )} · ${playerLabel(state.filters.player)} · ${PHASE_LABELS[state.filters.phase]}`;
+    mapSubheading.textContent = `${teamLabel(
+      state.bundle.teams,
+      state.filters.team,
+      state.filters.circuit ?? 'all',
+    )} · ${sideLabel(state.filters.side)} · ${playerLabel(state.filters.player)} · ${
+      PHASE_LABELS[state.filters.phase]
+    }`;
     canvas.setAttribute(
       'aria-label',
       `Tactical minimap for ${mapMeta.name}. ${state.slice.stats.activeKills} active sightlines, ${state.slice.deaths.length} Operator deaths, ${state.slice.stats.blockedKills} blocked. Click to place the selected utility. Click an Operator death cross or a kill cluster badge to open the counter drawer.`,
@@ -227,6 +258,7 @@ export async function boot(): Promise<void> {
     retryButton.hidden = state.imageStatus !== 'error';
     tacticalMap.update(mapSnapshot());
     syncDrawer();
+    syncUrl();
   }
 
   function recompute(): void {
@@ -245,6 +277,9 @@ export async function boot(): Promise<void> {
     statsPanel.renderUtilityList(state.utilities, state.selectedUtilityId);
     tacticalMap.update(mapSnapshot());
     syncDrawer();
+    if (announce) {
+      syncUrl();
+    }
   }
 
   function openCounterDrawer(target: CounterTarget | null): void {
@@ -407,6 +442,32 @@ export async function boot(): Promise<void> {
   calloutToggle.addEventListener('change', () => {
     state.showCallouts = calloutToggle.checked;
     render();
+  });
+  copyLinkButton.addEventListener('click', async () => {
+    syncUrl();
+    const ok = await copyText(window.location.href);
+    statsPanel.setNotice(
+      ok
+        ? 'Shareable tactical link copied to clipboard.'
+        : 'Clipboard unavailable. Copy the URL directly from your browser address bar.',
+    );
+  });
+  exportPngButton.addEventListener('click', () => {
+    const mapMeta = currentMapMeta();
+    const result = exportAnnotatedMapPng(canvas, {
+      mapName: mapMeta.name,
+      mapKey: mapMeta.key,
+      side: state.filters.side,
+      subheading: mapSubheading.textContent ?? '',
+      deniedPercent: state.slice.stats.deniedPercent,
+      blockedKills: state.slice.stats.blockedKills,
+      activeKills: state.slice.stats.activeKills,
+    });
+    statsPanel.setNotice(
+      result.ok
+        ? `Exported ${result.filename}.`
+        : result.reason ?? 'Could not export PNG.',
+    );
   });
   retryButton.addEventListener('click', () => {
     void loadImageFor(currentMapMeta());

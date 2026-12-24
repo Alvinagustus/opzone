@@ -3,13 +3,38 @@ from __future__ import annotations
 
 import copy
 import csv
+import io
 import json
 import os
 import subprocess
 import sys
-from compression import zstd
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+try:
+    from compression import zstd
+except ImportError:
+    import zstandard as _zstandard
+
+    class _ZstdCompat:
+        @staticmethod
+        @contextmanager
+        def open(path: str | Path, mode: str = "rt", encoding: str = "utf-8"):
+            if "w" in mode:
+                cctx = _zstandard.ZstdCompressor()
+                with open(path, "wb") as raw:
+                    with cctx.stream_writer(raw) as writer:
+                        with io.TextIOWrapper(writer, encoding=encoding) as handle:
+                            yield handle
+            else:
+                dctx = _zstandard.ZstdDecompressor()
+                with open(path, "rb") as raw:
+                    with dctx.stream_reader(raw) as reader:
+                        with io.TextIOWrapper(reader, encoding=encoding) as handle:
+                            yield handle
+
+    zstd = _ZstdCompat()
 
 import pytest
 

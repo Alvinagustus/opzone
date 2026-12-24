@@ -1,5 +1,7 @@
 export type Side = 'attack' | 'defense';
 
+export type CircuitFilter = 'all' | 'vct' | 'gc';
+
 export type PhaseBucket = 'all' | 'early' | 'mid' | 'late';
 
 export type TeamFilter = 'all' | string;
@@ -159,6 +161,7 @@ export type PlacedUtility = CircleUtility | WallUtility;
 export type UtilityHandle = 'center' | 'a' | 'b';
 
 export interface Filters {
+  circuit?: CircuitFilter;
   team: TeamFilter;
   map: string;
   side: Side;
@@ -177,6 +180,7 @@ export interface KillCluster {
 }
 
 export interface CounterSlice {
+  circuit?: CircuitFilter;
   teamId: string | null;
   map: string;
   side: Side;

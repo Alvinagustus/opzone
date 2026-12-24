@@ -6,7 +6,7 @@ import type {
   Point,
 } from '../types';
 import type { BlockStats } from './stats';
-import { formatPercent } from './stats';
+import { formatPercent, summarizeCounterDeaths } from './stats';
 import { formatClock, formatPoint, playerLabel, sideLabel } from '../format';
 import { calloutLabel, nearestCalloutForGame } from '../geometry';
 import { PHASE_BOUNDS, PHASE_LABELS, filtersSummary } from './filters';
@@ -111,6 +111,19 @@ export function buildBriefMarkdown(input: BriefInput): string {
   if (deaths.length === 0) {
     lines.push('- no Operator deaths recorded for this slice');
   } else {
+    const summary = summarizeCounterDeaths(deaths, 3);
+    if (summary.topPreUtil.length > 0) {
+      lines.push(
+        `Top pre-death utility (temporal proximity, <= ${PRE_UTIL_WINDOW_SECONDS} s): ` +
+          summary.topPreUtil.map((item) => `${item.label} (${item.count}/${summary.totalDeaths})`).join(', '),
+      );
+    }
+    if (summary.topWeapons.length > 0) {
+      lines.push(
+        'Top Op-killing weapons: ' +
+          summary.topWeapons.map((item) => `${item.label} (${item.count}/${summary.totalDeaths})`).join(', '),
+      );
+    }
     for (const death of deaths) {
       lines.push(deathLine(death));
     }

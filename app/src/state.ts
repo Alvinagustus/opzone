@@ -1,4 +1,5 @@
 import type {
+  CircuitFilter,
   CounterSlice,
   CounterTarget,
   DeathRecord,
@@ -13,7 +14,7 @@ import type {
   Team,
   UtilityHandle,
 } from './types';
-import { filterDeaths, filterKills, PHASE_LABELS } from './data/filters';
+import { filterDeaths, filterKills, gcTeamIds, PHASE_LABELS } from './data/filters';
 import { computeBlockStats, emptyBlockStats, type BlockStats } from './data/stats';
 import { clusterKills, clampGamePoint } from './geometry';
 import type { BriefInput } from './data/brief';
@@ -59,8 +60,18 @@ export function closedDrawer(): DrawerStore {
   return { open: false, slice: null, subjectLabel: '' };
 }
 
-export function teamLabel(teams: readonly Team[], teamId: string): string {
+export function teamLabel(
+  teams: readonly Team[],
+  teamId: string,
+  circuit: CircuitFilter = 'all',
+): string {
   if (teamId === 'all') {
+    if (circuit === 'vct') {
+      return 'All VCT Teams';
+    }
+    if (circuit === 'gc') {
+      return 'All Game Changers';
+    }
     return 'All Pro Corpus';
   }
   const match = teams.find((team) => team.id === teamId);
@@ -68,13 +79,17 @@ export function teamLabel(teams: readonly Team[], teamId: string): string {
 }
 
 export function filtersFromSlice(slice: CounterSlice): Filters {
-  return {
+  const filters: Filters = {
     team: slice.teamId ?? 'all',
     map: slice.map,
     side: slice.side,
     player: slice.player ?? 'all',
     phase: slice.phase,
   };
+  if (slice.circuit !== undefined) {
+    filters.circuit = slice.circuit;
+  }
+  return filters;
 }
 
 export function applyFilters(
@@ -94,8 +109,9 @@ export function deriveSlice(
   filters: Filters,
   utilities: readonly PlacedUtility[],
 ): MapSlice {
-  const kills = filterKills(bundle.kills, filters);
-  const deaths = filterDeaths(bundle.deaths, filters);
+  const gcIds = gcTeamIds(bundle.teams);
+  const kills = filterKills(bundle.kills, filters, gcIds);
+  const deaths = filterDeaths(bundle.deaths, filters, gcIds);
   return {
     kills,
     deaths,
@@ -132,12 +148,13 @@ export function buildDrawerState(
   if (!mapMeta) {
     throw new Error(`Unknown map key: ${slice.map}`);
   }
+  const gcIds = gcTeamIds(state.bundle.teams);
   const sliceFilters = filtersFromSlice(slice);
-  const sliceKills = filterKills(state.bundle.kills, sliceFilters);
-  const sliceDeaths = filterDeaths(state.bundle.deaths, sliceFilters);
+  const sliceKills = filterKills(state.bundle.kills, sliceFilters, gcIds);
+  const sliceDeaths = filterDeaths(state.bundle.deaths, sliceFilters, gcIds);
   return {
     filters: sliceFilters,
-    teamLabel: teamLabel(state.bundle.teams, slice.teamId ?? 'all'),
+    teamLabel: teamLabel(state.bundle.teams, slice.teamId ?? 'all', slice.circuit ?? 'all'),
     mapMeta,
     stats: computeBlockStats(sliceKills, state.utilities),
     utilities: state.utilities,
@@ -190,6 +207,7 @@ export function openDrawerState(
       side: filters.side,
       player: filters.player === 'all' ? null : filters.player,
       phase: filters.phase,
+      ...(filters.circuit !== undefined ? { circuit: filters.circuit } : {}),
     };
     subjectLabel = 'Current filter slice';
   }

@@ -1,5 +1,19 @@
-import type { Filters, KillRecord, MapMeta, Side, Team, UtilityType } from '../types';
-import { PHASE_LABELS, PHASE_ORDER, playerOptions } from '../data/filters';
+import type {
+  CircuitFilter,
+  Filters,
+  KillRecord,
+  MapMeta,
+  Side,
+  Team,
+  UtilityType,
+} from '../types';
+import {
+  filterTeamsByCircuit,
+  gcTeamIds,
+  PHASE_LABELS,
+  PHASE_ORDER,
+  playerOptions,
+} from '../data/filters';
 import { orderTeams } from '../data/bundle';
 import { UTILITY_TYPES, metersLabel, utilityLabel, utilityMetaLabel } from '../data/utilities';
 import { radioGroup, requireElement } from '../dom';
@@ -47,6 +61,7 @@ function option(value: string, label: string): HTMLOptionElement {
 }
 
 export class Controls {
+  private readonly circuitRadios: HTMLInputElement[];
   private readonly teamSelect: HTMLSelectElement;
   private readonly mapSelect: HTMLSelectElement;
   private readonly playerSelect: HTMLSelectElement;
@@ -58,14 +73,17 @@ export class Controls {
   private readonly callbacks: ControlsCallbacks;
   private readonly kRadios: HTMLInputElement[];
   private readonly context: ControlsContext;
+  private readonly gcIds: Set<string>;
   private current: Filters;
   private selectedTypeId: string;
 
   constructor(callbacks: ControlsCallbacks, context: ControlsContext) {
     this.callbacks = callbacks;
     this.context = context;
-    this.current = context.filters;
+    this.gcIds = gcTeamIds(context.teams);
+    this.current = { ...context.filters, circuit: context.filters.circuit ?? 'all' };
     this.selectedTypeId = context.selectedTypeId;
+    this.circuitRadios = radioGroup('filter-circuit');
     this.teamSelect = requireElement<HTMLSelectElement>('filter-team');
     this.mapSelect = requireElement<HTMLSelectElement>('filter-map');
     this.playerSelect = requireElement<HTMLSelectElement>('filter-player');
@@ -83,14 +101,36 @@ export class Controls {
     this.syncUtilityState();
   }
 
-  private buildSelects(): void {
+  private renderTeamOptions(): void {
+    const circuit = this.current.circuit ?? 'all';
+    const filteredTeams = orderTeams(filterTeamsByCircuit(this.context.teams, circuit));
+    const allLabel =
+      circuit === 'vct'
+        ? `All VCT teams (${filteredTeams.length})`
+        : circuit === 'gc'
+          ? `All GC teams (${filteredTeams.length})`
+          : `All teams (${filteredTeams.length})`;
+    if (
+      this.current.team !== 'all' &&
+      !filteredTeams.some((team) => team.id === this.current.team)
+    ) {
+      this.current = { ...this.current, team: 'all' };
+    }
     this.teamSelect.replaceChildren();
-    this.teamSelect.appendChild(option('all', `All teams (${this.context.teams.length})`));
-    for (const team of orderTeams(this.context.teams)) {
+    this.teamSelect.appendChild(option('all', allLabel));
+    for (const team of filteredTeams) {
       const suffix = team.is_gc ? ' [GC]' : '';
       this.teamSelect.appendChild(option(team.id, `${team.name}${suffix}`));
     }
     this.teamSelect.value = this.current.team;
+  }
+
+  private buildSelects(): void {
+    const circuit = this.current.circuit ?? 'all';
+    for (const radio of this.circuitRadios) {
+      radio.checked = radio.value === circuit;
+    }
+    this.renderTeamOptions();
 
     this.mapSelect.replaceChildren();
     const sortedMaps = [...this.context.maps].sort((a, b) => a.name.localeCompare(b.name, 'en'));
@@ -139,6 +179,18 @@ export class Controls {
   }
 
   private bind(): void {
+    for (const radio of this.circuitRadios) {
+      radio.addEventListener('change', () => {
+        if (
+          radio.checked &&
+          (radio.value === 'all' || radio.value === 'vct' || radio.value === 'gc')
+        ) {
+          this.current = { ...this.current, circuit: radio.value as CircuitFilter };
+          this.renderTeamOptions();
+          this.emit();
+        }
+      });
+    }
     this.teamSelect.addEventListener('change', () => {
       this.current = { ...this.current, team: this.teamSelect.value };
       this.emit();
@@ -201,6 +253,8 @@ export class Controls {
       this.current.team,
       this.current.map,
       this.current.side,
+      this.current.circuit ?? 'all',
+      this.gcIds,
     );
     if (this.current.player !== 'all' && !options.includes(this.current.player)) {
       this.current = { ...this.current, player: 'all' };
@@ -234,8 +288,9 @@ export class Controls {
         'Select a circular smoke to run the solver. Place Toxic Screen manually.';
     } else {
       this.solverButton.disabled = false;
-      this.solverButton.removeAttribute('aria-describedby');
-      this.solverNote.textContent = `Replaces placements with draggable ${type.ability} smokes (${metersLabel(type.radius)} radius).`;
+      this.solverButton.setAttribute('aria-describedby', 'solver-note');
+      this.solverNote.textContent =
+        `2D geometric sightline coverage (${type.ability}, ${metersLabel(type.radius)}). Drag suggested smokes to the nearest chokepoint or perch.`;
     }
   }
 }

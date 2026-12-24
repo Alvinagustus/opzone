@@ -2,6 +2,7 @@ import type { DeathRecord } from '../types';
 import type { DrawerState } from '../state';
 import { drawerSubjectLine } from '../state';
 import { BRIEF_FILENAME, buildBriefMarkdown } from '../data/brief';
+import { summarizeCounterDeaths, type RankedCount } from '../data/stats';
 import { copyText, downloadMarkdown } from '../clipboard';
 import { requireElement } from '../dom';
 import { formatClock } from '../format';
@@ -10,6 +11,7 @@ export class CounterDrawer {
   private readonly root: HTMLElement;
   private readonly heading: HTMLElement;
   private readonly subject: HTMLElement;
+  private readonly summary: HTMLElement;
   private readonly rounds: HTMLOListElement;
   private readonly empty: HTMLElement;
   private readonly feedback: HTMLElement;
@@ -31,6 +33,7 @@ export class CounterDrawer {
     this.root = requireElement<HTMLElement>('counter-drawer');
     this.heading = requireElement<HTMLElement>('drawer-heading');
     this.subject = requireElement<HTMLElement>('drawer-subject');
+    this.summary = requireElement<HTMLElement>('drawer-summary');
     this.rounds = requireElement<HTMLOListElement>('drawer-rounds');
     this.empty = requireElement<HTMLElement>('drawer-empty');
     this.feedback = requireElement<HTMLElement>('drawer-feedback');
@@ -121,14 +124,64 @@ export class CounterDrawer {
     this.subject.textContent = drawerSubjectLine(state);
     this.rounds.replaceChildren();
     if (state.deaths.length === 0) {
+      this.summary.hidden = true;
+      this.summary.replaceChildren();
       this.empty.hidden = false;
       this.empty.textContent = 'No Operator deaths match these filters.';
     } else {
       this.empty.hidden = true;
+      this.renderSummary(state.deaths);
       for (const death of state.deaths) {
         this.rounds.appendChild(this.buildRoundItem(death));
       }
     }
+  }
+
+  private renderSummary(deaths: readonly DeathRecord[]): void {
+    const agg = summarizeCounterDeaths(deaths, 3);
+    this.summary.hidden = false;
+
+    const buildGroup = (title: string, items: RankedCount[], emptyText: string): HTMLElement => {
+      const wrap = document.createElement('div');
+      wrap.className = 'summary-group';
+      const heading = document.createElement('h3');
+      heading.textContent = title;
+      wrap.appendChild(heading);
+      if (items.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'hint';
+        empty.textContent = emptyText;
+        wrap.appendChild(empty);
+        return wrap;
+      }
+      const list = document.createElement('ul');
+      list.className = 'summary-pills';
+      for (const item of items) {
+        const li = document.createElement('li');
+        const label = document.createElement('span');
+        label.textContent = item.label;
+        const count = document.createElement('strong');
+        count.textContent = `${item.count}/${agg.totalDeaths}`;
+        li.append(label, count);
+        list.appendChild(li);
+      }
+      wrap.appendChild(list);
+      return wrap;
+    };
+
+    const note = document.createElement('p');
+    note.className = 'summary-note';
+    note.textContent = `${agg.deathsWithPreUtil} of ${agg.totalDeaths} deaths had enemy utility within 5 s (temporal proximity only).`;
+
+    this.summary.replaceChildren(
+      note,
+      buildGroup(
+        'Top pre-death utility (≤ 5 s)',
+        agg.topPreUtil,
+        'No enemy utility recorded in the 5 s window.',
+      ),
+      buildGroup('Top Op-killing weapons', agg.topWeapons, 'No killer weapons recorded.'),
+    );
   }
 
   private buildRoundItem(death: DeathRecord): HTMLLIElement {
