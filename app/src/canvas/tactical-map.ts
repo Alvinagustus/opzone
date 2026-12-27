@@ -16,6 +16,7 @@ import {
   resolveMapHit,
 } from './hit-test';
 import { drawFrame, type MapRenderState } from './draw';
+import type { StrategyItem, StrategyTool } from '../strategy/types';
 
 export interface TacticalMapState {
   mapMeta: MapMeta | null;
@@ -28,6 +29,10 @@ export interface TacticalMapState {
   showCallouts: boolean;
   image: CanvasImageSource | null;
   imageStatus: 'loading' | 'loaded' | 'error';
+  strategyItems?: readonly StrategyItem[];
+  strategyDraft?: StrategyItem | null;
+  selectedStrategyId?: number | null;
+  strategyTool?: StrategyTool;
 }
 
 export interface PointerInfo {
@@ -47,6 +52,9 @@ export interface TacticalMapCallbacks {
   onActivateCluster: (cluster: KillCluster) => void;
   onActivateDeath: (death: DeathRecord) => void;
   onPointerInfo: (info: PointerInfo | null) => void;
+  onStrategyPointerDown?: (uv: UvPoint, width: number, height: number) => boolean;
+  onStrategyPointerMove?: (uv: UvPoint) => boolean;
+  onStrategyPointerUp?: () => boolean;
 }
 
 interface DragState {
@@ -134,6 +142,15 @@ export class TacticalMap {
     const { width, height } = this.canvasSize();
     const rect = this.canvas.getBoundingClientRect();
     const uv = eventToUv(event.clientX, event.clientY, rect);
+    if (this.callbacks.onStrategyPointerDown?.(uv, width, height)) {
+      try {
+        this.canvas.setPointerCapture(event.pointerId);
+      } catch {
+        // Best effort capture while drawing.
+      }
+      event.preventDefault();
+      return;
+    }
     const hit = resolveMapHit({
       uv,
       map,
@@ -184,6 +201,10 @@ export class TacticalMap {
     const rect = this.canvas.getBoundingClientRect();
     const uv = eventToUv(event.clientX, event.clientY, rect);
     const game = minimapToGame(uv.u, uv.v, map);
+    if (this.callbacks.onStrategyPointerMove?.(uv)) {
+      event.preventDefault();
+      return;
+    }
     if (this.drag && this.drag.pointerId === event.pointerId) {
       // Raw game coordinates: the controller clamps the dragged utility.
       this.callbacks.onDrag(this.drag.utilityId, this.drag.handle, game.x, game.y);
@@ -206,6 +227,11 @@ export class TacticalMap {
   };
 
   private cursorFor(uv: UvPoint, width: number, height: number, map: MapMeta): string {
+    if (this.state.strategyTool && this.state.strategyTool !== 'utility') {
+      if (this.state.strategyTool === 'select') return 'move';
+      if (this.state.strategyTool === 'erase') return 'not-allowed';
+      return 'crosshair';
+    }
     if (hitUtilityHandle(this.state.utilities, uv, map, width, height)) {
       return 'grab';
     }
@@ -224,6 +250,14 @@ export class TacticalMap {
   }
 
   private handlePointerUp = (event: PointerEvent): void => {
+    if (this.callbacks.onStrategyPointerUp?.()) {
+      try {
+        this.canvas.releasePointerCapture(event.pointerId);
+      } catch {
+        // Ignore release errors when capture was never granted.
+      }
+      return;
+    }
     if (!this.drag || this.drag.pointerId !== event.pointerId) {
       return;
     }

@@ -30,6 +30,8 @@ import { TacticalMap, type TacticalMapState } from './canvas/tactical-map';
 import { Controls } from './components/controls';
 import { StatsPanel } from './components/stats-panel';
 import { CounterDrawer } from './components/counter-drawer';
+import { StrategyController } from './strategy/controller';
+import { StrategyBar } from './components/strategy-bar';
 import { copyText } from './clipboard';
 import { decodeUrlState, encodeUrlState } from './data/url-state';
 import { requireElement } from './dom';
@@ -162,7 +164,18 @@ export async function boot(): Promise<void> {
     return mapMeta;
   }
 
+  let strategyBar: StrategyBar | null = null;
+  const strategy = new StrategyController(
+    currentMapMeta().key,
+    () => {
+      tacticalMap.update(mapSnapshot());
+      strategyBar?.render();
+    },
+    (msg) => statsPanel.setNotice(msg),
+  );
+
   function mapSnapshot(): TacticalMapState {
+    const strat = strategy.snapshot();
     return {
       mapMeta: currentMapMeta(),
       kills: state.slice.kills,
@@ -174,6 +187,10 @@ export async function boot(): Promise<void> {
       showCallouts: state.showCallouts,
       image: state.image,
       imageStatus: state.imageStatus,
+      strategyItems: strat.items,
+      strategyDraft: strat.draft,
+      selectedStrategyId: strat.selectedId,
+      strategyTool: strat.tool,
     };
   }
 
@@ -252,6 +269,7 @@ export async function boot(): Promise<void> {
       'aria-label',
       `Tactical minimap for ${mapMeta.name}. ${state.slice.stats.activeKills} active sightlines, ${state.slice.deaths.length} Operator deaths, ${state.slice.stats.blockedKills} blocked. Click to place the selected utility. Click an Operator death cross or a kill cluster badge to open the counter drawer.`,
     );
+    strategy.setMap(mapMeta.key);
     if (state.imageMapKey !== mapMeta.key) {
       void loadImageFor(mapMeta);
     }
@@ -404,7 +422,11 @@ export async function boot(): Promise<void> {
     onPointerInfo: (info) => {
       statsPanel.setPointerInfo(info);
     },
+    onStrategyPointerDown: (uv, width, height) => strategy.handlePointerDown(uv, width, height),
+    onStrategyPointerMove: (uv) => strategy.handlePointerMove(uv),
+    onStrategyPointerUp: () => strategy.handlePointerUp(),
   });
+  strategyBar = new StrategyBar(strategy);
 
   const controls = new Controls(
     {

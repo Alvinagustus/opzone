@@ -1133,3 +1133,157 @@ select {
     transition: none !important;
   }
 }
+
+/* Strategy Maker Dock */
+.strategy-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #141e28;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+}
+
+.strat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.strat-tools,
+.strat-actions,
+.strat-steps,
+.strat-step-controls,
+.strat-pill-group,
+.strat-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.strat-btn,
+.strat-pill,
+.strat-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: #101820;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.strat-btn kbd {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 10px;
+  color: #7d93a8;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 3px;
+  padding: 0 3px;
+  line-height: 1.4;
+}
+
+.strat-btn:hover:not(:disabled),
+.strat-pill:hover:not(:disabled),
+.strat-step-pill:hover:not(:disabled) {
+  border-color: rgba(0, 174, 239, 0.55);
+  color: #edf4fa;
+}
+
+.strat-btn[aria-pressed='true'],
+.strat-pill[aria-pressed='true'],
+.strat-step-pill[aria-pressed='true'] {
+  background: rgba(0, 174, 239, 0.16);
+  border-color: #00aeef;
+  color: #edf4fa;
+}
+
+.strat-btn[aria-pressed='true'] kbd {
+  color: #00aeef;
+  border-color: rgba(0, 174, 239, 0.45);
+}
+
+.strat-pill:disabled,
+.strat-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.strat-play[aria-pressed='true'] {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: #f59e0b;
+  color: #fef3c7;
+}
+
+.strat-team-ally[aria-pressed='true'] {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+}
+
+.strat-team-enemy[aria-pressed='true'] {
+  background: rgba(244, 63, 94, 0.2);
+  border-color: #f43f5e;
+}
+
+.strat-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch);
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.strat-swatch[aria-pressed='true'] {
+  border-color: #0a1017;
+  box-shadow: 0 0 0 2px #00aeef;
+}
+
+.strat-step-clock {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 11px;
+  color: #7dd3fc;
+}
+
+.strat-input {
+  height: 30px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: #0d141c;
+  color: #edf4fa;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.strat-clock-input {
+  width: 62px;
+  font-family: "JetBrains Mono", Consolas, monospace;
+}
+
+.strat-name-input {
+  width: 130px;
+}
+
+@media (max-width: 640px) {
+  .strategy-dock {
+    padding: 8px;
+  }
+  .strat-btn kbd {
+    display: none;
+  }
+  .strat-name-input {
+    width: 110px;
+  }
+}

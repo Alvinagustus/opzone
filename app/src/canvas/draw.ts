@@ -10,6 +10,8 @@ import { THEME_COLORS } from '../theme';
 import { gameToMinimap } from '../geometry';
 import { hexToRgba } from '../format';
 import { layoutCallouts } from './callout-layout';
+import type { StrategyItem } from '../strategy/types';
+import { drawStrategyLayer } from '../strategy/draw';
 
 const BADGE_RADIUS_PX = 9.5;
 const HANDLE_RADIUS_PX = 7;
@@ -29,6 +31,9 @@ export interface MapRenderState {
   image: CanvasImageSource | null;
   imageStatus: 'loading' | 'loaded' | 'error';
   keyboardCursor: UvPoint | null;
+  strategyItems?: readonly StrategyItem[];
+  strategyDraft?: StrategyItem | null;
+  selectedStrategyId?: number | null;
 }
 
 function drawGrid(context: CanvasRenderingContext2D, width: number, height: number): void {
@@ -376,6 +381,16 @@ export function drawFrame(
     drawCallouts(context, width, height, map);
   }
   drawUtilities(context, width, height, map, state.utilities, state.selectedUtilityId);
+  if ((state.strategyItems && state.strategyItems.length > 0) || state.strategyDraft) {
+    drawStrategyLayer(
+      context,
+      width,
+      height,
+      state.strategyItems ?? [],
+      state.selectedStrategyId ?? null,
+      state.strategyDraft ?? null,
+    );
+  }
   drawKeyboardCursor(context, width, height, state.keyboardCursor);
 
   context.strokeStyle = 'rgba(148, 163, 184, 0.20)';
