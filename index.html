@@ -11,8 +11,8 @@
       content="OpZone: VALORANT Operator sightline and counter-smoke sandbox using real pro match telemetry."
     />
     <title>OpZone | Operator Sightline and Counter-Smoke Sandbox</title>
-    <script type="module" crossorigin src="./assets/index-CKL6e5yk.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CxCQPdH6.css">
+    <script type="module" crossorigin src="./assets/index-KPuZDJeY.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BIv1BvSu.css">
   </head>
   <body>
     <a class="skip-link" href="#map-canvas">Skip to the tactical map</a>
@@ -168,6 +168,31 @@
 
         <p id="map-status" class="sr-only" role="status" aria-live="polite"></p>
         <p id="map-notice" class="notice" role="status" aria-live="polite"></p>
+
+        <section class="strategy-dock" aria-label="Strategy maker">
+          <div class="strat-row strat-row-top">
+            <div class="strat-tools" id="strat-tools" role="toolbar" aria-label="Strategy tools"></div>
+            <div class="strat-actions">
+              <button type="button" id="strat-undo" class="strat-pill" title="Undo (Ctrl+Z)" disabled>Undo</button>
+              <button type="button" id="strat-redo" class="strat-pill" title="Redo (Ctrl+Y)" disabled>Redo</button>
+              <button type="button" id="strat-play" class="strat-pill strat-play" title="Animate strategy steps">Play</button>
+              <button type="button" id="strat-save-json" class="strat-pill" title="Download strategy as JSON">Save JSON</button>
+              <button type="button" id="strat-load-json" class="strat-pill" title="Load strategy JSON">Load</button>
+              <button type="button" id="strat-clear" class="strat-pill" title="Clear drawings on this step">Clear</button>
+              <input id="strat-file-input" type="file" accept=".json,application/json" hidden />
+            </div>
+          </div>
+          <div class="strat-row strat-options" id="strat-options" hidden></div>
+          <div class="strat-row strat-timeline">
+            <div class="strat-steps" id="strat-steps" role="group" aria-label="Round steps"></div>
+            <div class="strat-step-controls">
+              <input id="strat-step-clock" class="strat-input strat-clock-input" type="text" maxlength="10" aria-label="Step round clock" title="Round clock label" />
+              <input id="strat-step-name" class="strat-input strat-name-input" type="text" maxlength="28" aria-label="Step name" title="Step name" />
+              <button type="button" id="strat-add-step" class="strat-pill">+ Step</button>
+              <button type="button" id="strat-del-step" class="strat-pill" disabled>Remove</button>
+            </div>
+          </div>
+        </section>
 
         <ul class="legend" aria-label="Map legend">
           <li><span class="swatch-active" aria-hidden="true"></span>Active sightline</li>
