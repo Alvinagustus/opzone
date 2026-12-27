@@ -11,8 +11,8 @@
       content="OpZone: VALORANT Operator sightline and counter-smoke sandbox using real pro match telemetry."
     />
     <title>OpZone | Operator Sightline and Counter-Smoke Sandbox</title>
-    <script type="module" crossorigin src="./assets/index-BCA12ism.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BIv1BvSu.css">
+    <script type="module" crossorigin src="./assets/index-DYbePBoY.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-C0yYTs3E.css">
   </head>
   <body>
     <a class="skip-link" href="#map-canvas">Skip to the tactical map</a>
@@ -25,6 +25,10 @@
         OpZone
       </h1>
       <p class="brand-subtitle">Operator sightlines</p>
+      <nav class="mode-switch" role="tablist" aria-label="Workspace mode">
+        <button type="button" id="mode-sightlines" class="mode-tab" role="tab" aria-selected="true">Op Sightlines</button>
+        <button type="button" id="mode-strategy" class="mode-tab" role="tab" aria-selected="false">Strategy Maker</button>
+      </nav>
       <button class="guide-button" type="button" popovertarget="map-guide" aria-label="Map guide">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="9" /><path d="M9 9a3 3 0 1 1 4.2 2.75C12 12.3 12 13 12 14m0 2.5v.25" />
@@ -169,7 +173,7 @@
         <p id="map-status" class="sr-only" role="status" aria-live="polite"></p>
         <p id="map-notice" class="notice" role="status" aria-live="polite"></p>
 
-        <section class="strategy-dock" aria-label="Strategy maker">
+        <section class="strategy-dock" id="strategy-dock" aria-label="Strategy maker" hidden>
           <div class="strat-row strat-row-top">
             <div class="strat-tools" id="strat-tools" role="toolbar" aria-label="Strategy tools"></div>
             <div class="strat-actions">
@@ -178,6 +182,10 @@
               <button type="button" id="strat-play" class="strat-pill strat-play" title="Animate strategy steps">Play</button>
               <button type="button" id="strat-save-json" class="strat-pill" title="Download strategy as JSON">Save JSON</button>
               <button type="button" id="strat-load-json" class="strat-pill" title="Load strategy JSON">Load</button>
+              <label class="strat-overlay-toggle" title="Show pro Operator sightlines behind your strategy">
+                <input type="checkbox" id="strat-show-sightlines" />
+                <span>Sightlines</span>
+              </label>
               <button type="button" id="strat-clear" class="strat-pill" title="Clear drawings on this step">Clear</button>
               <input id="strat-file-input" type="file" accept=".json,application/json" hidden />
             </div>
