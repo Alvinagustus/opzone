@@ -1,8 +1,10 @@
 import { requireElement } from '../dom';
 import {
   AGENT_ROLES,
+  MAX_AGENTS_PER_TEAM,
   STRATEGY_COLORS,
   activeStep,
+  countTeamAgents,
   isTypingTarget,
   type StrategyTeam,
   type StrategyTool,
@@ -192,11 +194,13 @@ export class StrategyBar {
     if (opts.tool === 'agent') {
       const teamGroup = document.createElement('div');
       teamGroup.className = 'strat-pill-group';
+      const stepItems = activeStep(this.controller.getPlan()).items;
       for (const team of ['ally', 'enemy'] as StrategyTeam[]) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `strat-pill strat-team-${team}`;
-        btn.textContent = team === 'ally' ? 'Ally' : 'Enemy';
+        const count = countTeamAgents(stepItems, team);
+        btn.textContent = `${team === 'ally' ? 'Ally' : 'Enemy'} ${count}/${MAX_AGENTS_PER_TEAM}`;
         btn.setAttribute('aria-pressed', String(opts.team === team));
         btn.addEventListener('click', () => this.controller.setOption('team', team));
         teamGroup.appendChild(btn);

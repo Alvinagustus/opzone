@@ -132,4 +132,36 @@ describe('strategy JSON serialization', () => {
     expect(parseStrategyPlan('{not json', 'pearl')).toBeNull();
     expect(parseStrategyPlan('{"version": 2, "steps": []}', 'pearl')).toBeNull();
   });
+
+  it('enforces VALORANT caps of 1 Spike and 5 agents per team on import', () => {
+    const plan = createEmptyPlan('haven');
+    for (let i = 1; i <= 7; i++) {
+      plan.steps[0].items.push({
+        id: i,
+        kind: 'agent',
+        team: 'ally',
+        role: 'OP',
+        pos: { u: 0.2 + i * 0.05, v: 0.3 },
+      });
+    }
+    for (let i = 8; i <= 14; i++) {
+      plan.steps[0].items.push({
+        id: i,
+        kind: 'agent',
+        team: 'enemy',
+        role: 'ENT',
+        pos: { u: 0.2 + (i - 7) * 0.05, v: 0.7 },
+      });
+    }
+    plan.steps[0].items.push(
+      { id: 15, kind: 'spike', pos: { u: 0.4, v: 0.5 } },
+      { id: 16, kind: 'spike', pos: { u: 0.6, v: 0.5 } },
+    );
+    const parsed = parseStrategyPlan(serializeStrategyPlan(plan), 'haven');
+    expect(parsed).not.toBeNull();
+    const items = parsed!.steps[0].items;
+    expect(items.filter((x) => x.kind === 'spike')).toHaveLength(1);
+    expect(items.filter((x) => x.kind === 'agent' && x.team === 'ally')).toHaveLength(5);
+    expect(items.filter((x) => x.kind === 'agent' && x.team === 'enemy')).toHaveLength(5);
+  });
 });

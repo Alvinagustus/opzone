@@ -1,7 +1,9 @@
 import type { UvPoint } from '../types';
 import {
   AGENT_ROLES,
+  MAX_AGENTS_PER_TEAM,
   STRATEGY_COLORS,
+  countTeamAgents,
   activeStep,
   addStrategyStep,
   clampUv,
@@ -318,6 +320,12 @@ export class StrategyController {
     }
 
     if (this.options.tool === 'agent') {
+      const currentCount = countTeamAgents(step.items, this.options.team);
+      if (currentCount >= MAX_AGENTS_PER_TEAM) {
+        const label = this.options.team === 'ally' ? 'Ally' : 'Enemy';
+        this.onNotice(`${label} team is full (${MAX_AGENTS_PER_TEAM}/${MAX_AGENTS_PER_TEAM}). Use Move (V) to reposition or Erase (E) to remove.`);
+        return true;
+      }
       const id = nextItemId(this.plan);
       this.addItem({
         id,
@@ -330,6 +338,22 @@ export class StrategyController {
     }
 
     if (this.options.tool === 'spike') {
+      const existingSpike = step.items.find((item) => item.kind === 'spike');
+      if (existingSpike) {
+        this.pushUndo();
+        const idx = this.plan.activeStepIndex;
+        const nextSteps = this.plan.steps.slice();
+        nextSteps[idx] = {
+          ...step,
+          items: step.items.map((item) =>
+            item.id === existingSpike.id ? { ...existingSpike, pos: clamped } : item,
+          ),
+        };
+        this.plan = { ...this.plan, steps: nextSteps };
+        this.persist();
+        this.onNotice('Spike moved (1 Spike per round).');
+        return true;
+      }
       const id = nextItemId(this.plan);
       this.addItem({ id, kind: 'spike', pos: clamped });
       return true;

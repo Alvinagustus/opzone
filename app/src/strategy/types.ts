@@ -87,7 +87,19 @@ export interface StrategyPlan {
 const DEFAULT_CLOCKS = ['1:35', '1:10', '0:42', '0:25', '0:12'];
 const DEFAULT_NAMES = ['Default', 'Mid control', 'Execute', 'Post-plant', 'Retake'];
 const STORAGE_PREFIX = 'opzone:strat:v1:';
-const MAX_STEPS = 8;
+export const MAX_STEPS = 8;
+export const MAX_SPIKES = 1;
+export const MAX_AGENTS_PER_TEAM = 5;
+
+export function countTeamAgents(items: readonly StrategyItem[], team: StrategyTeam): number {
+  let count = 0;
+  for (const item of items) {
+    if (item.kind === 'agent' && item.team === team) {
+      count += 1;
+    }
+  }
+  return count;
+}
 
 function clamp01(value: number): number {
   return Math.min(0.99, Math.max(0.01, value));
@@ -488,11 +500,27 @@ export function parseStrategyPlan(json: string, fallbackMapKey: string): Strateg
       return null;
     }
     const items: StrategyItem[] = [];
+    let spikeCount = 0;
+    let allyCount = 0;
+    let enemyCount = 0;
     for (const rawItem of stepRecord.items) {
       const item = parseItem(rawItem);
-      if (item) {
-        items.push(item);
+      if (!item) {
+        continue;
       }
+      if (item.kind === 'spike') {
+        if (spikeCount >= MAX_SPIKES) continue;
+        spikeCount += 1;
+      } else if (item.kind === 'agent') {
+        if (item.team === 'ally') {
+          if (allyCount >= MAX_AGENTS_PER_TEAM) continue;
+          allyCount += 1;
+        } else {
+          if (enemyCount >= MAX_AGENTS_PER_TEAM) continue;
+          enemyCount += 1;
+        }
+      }
+      items.push(item);
     }
     steps.push({
       id: stepRecord.id,
