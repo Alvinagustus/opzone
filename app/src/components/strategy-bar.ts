@@ -35,6 +35,10 @@ export class StrategyBar {
   private readonly playBtn: HTMLButtonElement;
   private readonly deleteStepBtn: HTMLButtonElement;
   private readonly fileInput: HTMLInputElement;
+  private readonly dock: HTMLElement;
+  private readonly modeSightlinesBtn: HTMLButtonElement;
+  private readonly modeStrategyBtn: HTMLButtonElement;
+  private readonly overlayCheckbox: HTMLInputElement;
 
   constructor(controller: StrategyController) {
     this.controller = controller;
@@ -48,6 +52,10 @@ export class StrategyBar {
     this.playBtn = requireElement<HTMLButtonElement>('strat-play');
     this.deleteStepBtn = requireElement<HTMLButtonElement>('strat-del-step');
     this.fileInput = requireElement<HTMLInputElement>('strat-file-input');
+    this.dock = requireElement<HTMLElement>('strategy-dock');
+    this.modeSightlinesBtn = requireElement<HTMLButtonElement>('mode-sightlines');
+    this.modeStrategyBtn = requireElement<HTMLButtonElement>('mode-strategy');
+    this.overlayCheckbox = requireElement<HTMLInputElement>('strat-show-sightlines');
 
     this.buildToolButtons();
     this.wireActions();
@@ -76,6 +84,11 @@ export class StrategyBar {
   }
 
   private wireActions(): void {
+    this.modeSightlinesBtn.addEventListener('click', () => this.controller.setMode('sightlines'));
+    this.modeStrategyBtn.addEventListener('click', () => this.controller.setMode('strategy'));
+    this.overlayCheckbox.addEventListener('change', () =>
+      this.controller.setShowSightlinesOverlay(this.overlayCheckbox.checked),
+    );
     this.undoBtn.addEventListener('click', () => this.controller.undo());
     this.redoBtn.addEventListener('click', () => this.controller.redo());
     this.playBtn.addEventListener('click', () => this.controller.togglePlay());
@@ -114,7 +127,7 @@ export class StrategyBar {
 
   private wireKeyboard(): void {
     document.addEventListener('keydown', (event) => {
-      if (isTypingTarget(event.target)) {
+      if (this.controller.getMode() !== 'strategy' || isTypingTarget(event.target)) {
         return;
       }
       const key = event.key.toLowerCase();
@@ -252,6 +265,12 @@ export class StrategyBar {
   }
 
   render(): void {
+    const isStrategy = this.controller.getMode() === 'strategy';
+    this.dock.hidden = !isStrategy;
+    this.modeSightlinesBtn.setAttribute('aria-selected', String(!isStrategy));
+    this.modeStrategyBtn.setAttribute('aria-selected', String(isStrategy));
+    this.overlayCheckbox.checked = this.controller.getShowSightlinesOverlay();
+    document.body.dataset.mode = this.controller.getMode();
     const activeTool = this.controller.getTool();
     this.toolsRow.querySelectorAll<HTMLButtonElement>('button[data-tool]').forEach((btn) => {
       btn.setAttribute('aria-pressed', String(btn.dataset.tool === activeTool));

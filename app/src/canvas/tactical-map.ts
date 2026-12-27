@@ -33,6 +33,7 @@ export interface TacticalMapState {
   strategyDraft?: StrategyItem | null;
   selectedStrategyId?: number | null;
   strategyTool?: StrategyTool;
+  showSightlines?: boolean;
 }
 
 export interface PointerInfo {

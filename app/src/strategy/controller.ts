@@ -25,7 +25,11 @@ import {
   type StrategyWeight,
 } from './types';
 
+export type WorkspaceMode = 'sightlines' | 'strategy';
+
 export interface StrategyRenderSnapshot {
+  mode: WorkspaceMode;
+  showSightlinesOverlay: boolean;
   items: readonly StrategyItem[];
   draft: StrategyItem | null;
   selectedId: number | null;
@@ -56,6 +60,8 @@ export class StrategyController {
   private dragSnapshotPushed = false;
   private playFrame = 0;
   private playItems: readonly StrategyItem[] | null = null;
+  private mode: WorkspaceMode = 'sightlines';
+  private showSightlinesOverlay = false;
   private options: StrategyOptions = {
     tool: 'utility',
     color: STRATEGY_COLORS[2].hex,
@@ -86,6 +92,35 @@ export class StrategyController {
     return this.options.tool;
   }
 
+  getMode(): WorkspaceMode {
+    return this.mode;
+  }
+
+  getShowSightlinesOverlay(): boolean {
+    return this.showSightlinesOverlay;
+  }
+
+  setMode(mode: WorkspaceMode): void {
+    if (this.mode === mode) {
+      return;
+    }
+    this.stopPlay();
+    this.draft = null;
+    this.selectedId = null;
+    this.mode = mode;
+    if (mode === 'sightlines') {
+      this.options = { ...this.options, tool: 'utility' };
+    } else if (this.options.tool === 'utility') {
+      this.options = { ...this.options, tool: 'arrow' };
+    }
+    this.onChange();
+  }
+
+  setShowSightlinesOverlay(show: boolean): void {
+    this.showSightlinesOverlay = show;
+    this.onChange();
+  }
+
   canUndo(): boolean {
     return this.undoStack.length > 0;
   }
@@ -100,10 +135,12 @@ export class StrategyController {
 
   snapshot(): StrategyRenderSnapshot {
     return {
-      items: this.playItems ?? activeStep(this.plan).items,
-      draft: this.draft,
-      selectedId: this.playItems ? null : this.selectedId,
-      tool: this.options.tool,
+      mode: this.mode,
+      showSightlinesOverlay: this.showSightlinesOverlay,
+      items: this.mode === 'strategy' ? (this.playItems ?? activeStep(this.plan).items) : [],
+      draft: this.mode === 'strategy' ? this.draft : null,
+      selectedId: this.mode === 'strategy' && !this.playItems ? this.selectedId : null,
+      tool: this.mode === 'strategy' ? this.options.tool : 'utility',
       isPlaying: this.isPlaying(),
     };
   }
@@ -268,7 +305,7 @@ export class StrategyController {
   }
 
   handlePointerDown(uv: UvPoint, width: number, height: number): boolean {
-    if (this.options.tool === 'utility') {
+    if (this.mode !== 'strategy' || this.options.tool === 'utility') {
       return false;
     }
     this.stopPlay();
@@ -390,7 +427,7 @@ export class StrategyController {
   }
 
   handlePointerMove(uv: UvPoint): boolean {
-    if (this.options.tool === 'utility') {
+    if (this.mode !== 'strategy' || this.options.tool === 'utility') {
       return false;
     }
     const clamped = clampUv(uv);

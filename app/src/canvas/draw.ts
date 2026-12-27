@@ -34,6 +34,7 @@ export interface MapRenderState {
   strategyItems?: readonly StrategyItem[];
   strategyDraft?: StrategyItem | null;
   selectedStrategyId?: number | null;
+  showSightlines?: boolean;
 }
 
 function drawGrid(context: CanvasRenderingContext2D, width: number, height: number): void {
@@ -373,10 +374,12 @@ export function drawFrame(
     context.fillText('Loading map...', 12, 12);
   }
 
-  drawSightlines(context, width, height, map, state.kills, state.blocked);
-  drawAnchorDots(context, width, height, map, state.kills);
-  drawDeaths(context, width, height, map, state.deaths);
-  drawClusters(context, width, height, map, state.clusters);
+  if (state.showSightlines !== false) {
+    drawSightlines(context, width, height, map, state.kills, state.blocked);
+    drawAnchorDots(context, width, height, map, state.kills);
+    drawDeaths(context, width, height, map, state.deaths);
+    drawClusters(context, width, height, map, state.clusters);
+  }
   if (state.showCallouts) {
     drawCallouts(context, width, height, map);
   }

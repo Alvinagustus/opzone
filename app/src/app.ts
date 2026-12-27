@@ -191,6 +191,7 @@ export async function boot(): Promise<void> {
       strategyDraft: strat.draft,
       selectedStrategyId: strat.selectedId,
       strategyTool: strat.tool,
+      showSightlines: strat.mode === 'sightlines' || strat.showSightlinesOverlay,
     };
   }
 
