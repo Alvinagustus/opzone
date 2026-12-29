@@ -18,6 +18,7 @@ Demo video: https://youtu.be/0wA0PBDx9LA
 - Shareable URL state (`Copy link`) encoding active filters, callout toggle and placed utilities in query parameters, plus one-click annotated map snapshot export (`Export PNG`).
 - Counter Drawer: click a kill cluster or an Op Death cross, or open the current slice, to see an aggregate summary of top pre-death opponent utilities (≤ 5 s, temporal proximity only) and top Op-killing weapons above the per-round VOD review list.
 - Copy or download the Anti-Op Brief as Markdown: filters, coverage numbers, placed utilities with nearest callouts, aggregate counter summary, and the counter rounds.
+- Dedicated **Strategy Maker** mode (separate tab in the top header from **Op Sightlines**): clean calibrated minimap with an optional `Sightlines` overlay toggle, freehand `Draw (D)` and directional `Arrow (A)` tools (6 colors, `2px/4px/7px`, dashed option), `Note (T)` callouts, draggable `Agent (P)` role pins (`OP`, `ENT`, `SMK`, `INI`, `SEN`, capped at 5 Ally / 5 Enemy to match 5v5), `Spike (S)` marker (capped at 1 per round; clicking moves it), `Move (V)`, `Erase (E)`, Undo/Redo (`Ctrl+Z`/`Ctrl+Y`), up to 8 animated round steps (`Play`), `localStorage` autosave, and local JSON Save/Load.
 
 ## Built with JetBrains
 
@@ -75,6 +76,7 @@ bash scripts/check_repo_scope.sh
 5. Use **Copy link** to share the exact filter slice and utility placements via URL parameters, or **Export PNG** to download an annotated map image with the active coverage header.
 6. Click a kill cluster badge or an Op Death cross to open the Counter Drawer for that player's Operator deaths in the current map, side and round clock. Open counter drawer uses the current filter slice instead, showing top pre-death utilities (≤ 5 s, temporal proximity only) and top Op-killing weapons above the round list. Hold Shift while clicking a marker to place a utility on top of it.
 7. Press Copy Anti-Op Brief or Download .md (`opzone-anti-op-brief.md`). If the clipboard API is unavailable, the drawer shows the Markdown in a text box to copy manually.
+8. Switch to **Strategy Maker** in the top header for a clean tactical board (sightlines stay hidden unless you toggle `Sightlines` on). Draw routes (`D`/`A`), add notes (`T`), place up to 5v5 agents (`P`) and 1 Spike (`S`), add up to 8 steps (`+ Step`), animate transitions with **Play**, save/load `.json`, or use **Export PNG**.
 
 ## How it works
 
@@ -112,7 +114,7 @@ bash scripts/check_no_data.sh
 bash scripts/check_repo_scope.sh
 ```
 
-The frontend suite runs 145 tests across 7 files and the pipeline suite runs 31 tests. A fresh extraction reproduces the committed bundle row for row (8,187 kills, 7,026 deaths; only `generated_at` differs).
+The frontend suite runs 152 tests across 8 files and the pipeline suite runs 31 tests. A fresh extraction reproduces the committed bundle row for row (8,187 kills, 7,026 deaths; only `generated_at` differs).
 
 ## Limits
 
